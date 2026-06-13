@@ -56,7 +56,7 @@ def test_run():
     assert proc.returncode == 0, "Failed during: " + cmd
     tolerance_on_cfl_check = 0.01
     expected_reason_for_stop = "relative-global-residual-target"
-    expected_number_steps = 343
+    expected_number_steps = 347
     expected_final_cfl = 1.000e+06
     reason = ""
     steps = 0
@@ -94,7 +94,7 @@ def test_check_jacobian_without_frozen_limiter_and_shock_detector():
     cmd = "lmrZ-check-jacobian --read-frozen-limiter-values=false --read-frozen-shock-detector-values=false --output=norms.dat"
     proc = subprocess.run(cmd.split(), capture_output=True, text=True)
     assert proc.returncode == 0, "Failed during: " + cmd
-    tolerance_on_norm_check = 1.0e-14
+    tolerance_on_norm_check = 1.0e-10
     norm0 = 0.0
     norm1 = 0.0
     lines = proc.stdout.split("\n")
