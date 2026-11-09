@@ -125,6 +125,9 @@ string[] buildFluidVariables()
         variables ~= "E.y";
         variables ~= "phi";
     }
+    version(shock_fn_for_turb) {
+        variables ~= "shock-fn";
+    }
     //
     return variables;
 } // end buildFluidVariables()
@@ -262,6 +265,7 @@ public:
         case "E.x": return fcell.electric_field[0];
         case "E.y": return fcell.electric_field[1];
         case "phi": return fcell.electric_potential;
+        version(shock_fn_for_turb) { case "shock-fn": return fcell.fs.ssf.re; }
         default:
             throw new LmrException("Invalid selection for cell variable: " ~ var);
         }
@@ -322,6 +326,7 @@ public:
         case "E.x": fcell.electric_field[0] = value; return fcell.electric_field[0];
         case "E.y": fcell.electric_field[1] = value; return fcell.electric_field[1];
         case "phi": fcell.electric_potential = value; return fcell.electric_potential;
+        version(shock_fn_for_turb) { case "shock-fn": fcell.fs.ssf.re = value; return fcell.fs.ssf.re; }
         default:
             throw new LmrException("Invalid selection for cell variable: " ~ var);
         }

@@ -278,6 +278,9 @@ void compute_flux_at_left_wall(ref FlowState Rght, ref FVInterface IFace,
     version(multi_T_gas) {
         foreach (i; 0 .. cqi.n_modes) { F[cqi.modes+i] = 0.0; }
     }
+    version(shock_fn_for_turb) {
+        F[cqi.ssf] = 0.0;
+    }
     version(MHD) {
         if (cqi.MHD) {
             // [TODO] magnetic field.
@@ -377,6 +380,9 @@ void compute_flux_at_right_wall(ref FlowState Lft, ref FVInterface IFace,
     }
     version(multi_T_gas) {
         foreach (i; 0 .. cqi.n_modes) { F[cqi.modes+i] = 0.0; }
+    }
+    version(shock_fn_for_turb) {
+        F[cqi.ssf] = 0.0;
     }
     version(MHD) {
         if (cqi.MHD) {
@@ -631,6 +637,9 @@ void ausmdv(in FlowState Lft, in FlowState Rght, in FlowState fs, ref ConservedQ
         //       - for multitemp modes with no free-electrons p_e is zero
         // Add electron pressure work term onto final energy mode
         // FIX-ME F.energies[nmodes-1] += ru_half * Lft.gas.p_e / Lft.gas.rho;
+        version(shock_fn_for_turb) {
+            F[cqi.ssf] += factor*ru_half*Lft.ssf;
+        }
     } else {
         // Wind is blowing from the right.
         F[cqi.xMom] += (ru2_half+p_half) * factor;
@@ -652,6 +661,9 @@ void ausmdv(in FlowState Lft, in FlowState Rght, in FlowState fs, ref ConservedQ
                 F[cqi.modes+cqi.n_modes-1] += factor * ru_half * Rght.gas.p_e / Rght.gas.rho;
             }
         }
+        version(shock_fn_for_turb) {
+            F[cqi.ssf] += factor*ru_half*Rght.ssf;
+        }
     }
     //
     // Apply entropy fix (section 3.5 in Wada and Liou's paper)
@@ -665,7 +677,8 @@ void ausmdv(in FlowState Lft, in FlowState Rght, in FlowState fs, ref ConservedQ
         if (caseB && !caseA) { d_ua = C_EFIX * ((uR + aR) - (uL + aL)); }
         //
         if (d_ua != 0.0) {
-            if (cqi.mass==0) F[cqi.mass] -= factor*d_ua*(rR - rL);
+            number massFlux = -factor*d_ua*(rR - rL);
+            if (cqi.mass==0) F[cqi.mass] += massFlux;
             F[cqi.xMom] -= factor*d_ua*(rR*uR - rL*uL);
             F[cqi.yMom] -= factor*d_ua*(rR*vR - rL*vL);
             if (cqi.threeD) { F[cqi.zMom] -= factor*d_ua*(rR*wR - rL*wL); }
@@ -686,6 +699,9 @@ void ausmdv(in FlowState Lft, in FlowState Rght, in FlowState fs, ref ConservedQ
                 foreach (i; 0 .. cqi.n_modes) {
                     F[cqi.modes+i] -= factor * d_ua * (rR*Rght.gas.u_modes[i] - rL*Lft.gas.u_modes[i]);
                 }
+            }
+            version(shock_fn_for_turb) {
+                F[cqi.ssf] += massFlux * (massFlux >= 0.0 ? Lft.ssf : Rght.ssf);
             }
         } // end of entropy fix (d_ua != 0)
     }
@@ -833,6 +849,9 @@ void hllc(in FlowState Lft, in FlowState Rght, in FlowState fs, ref ConservedQua
                 else { F[cqi.modes+i] += factor*(F_energies); }
             }
         }
+        version(shock_fn_for_turb) {
+            F[cqi.ssf] += factor * ru_half * (ru_half >= 0.0 ? Lft.ssf : Rght.ssf);
+        }
     }
 
     // evaluate HLLC fluxes
@@ -958,6 +977,9 @@ void ldfss0(in FlowState Lft, in FlowState Rght, in FlowState fs, ref ConservedQ
             F[cqi.modes+cqi.n_modes-1] += factor*(aL*CL*Lft.gas.p_e + aR*CR*Rght.gas.p_e);
         }
     }
+    version(shock_fn_for_turb) {
+        F[cqi.ssf] += factor * ru_half * (ru_half >= 0.0 ? Lft.ssf : Rght.ssf);
+    }
 } // end ldfss0()
 
 @nogc
@@ -1072,6 +1094,9 @@ void ldfss2(in FlowState Lft, in FlowState Rght, in FlowState fs, ref ConservedQ
             F[cqi.modes+cqi.n_modes-1] += factor*(am*CL*Lft.gas.p_e + am*CR*Rght.gas.p_e);
         }
     }
+    version(shock_fn_for_turb) {
+        F[cqi.ssf] += factor * ru_half * (ru_half >= 0.0 ? Lft.ssf : Rght.ssf);
+    }
 } // end ldfss2()
 
 @nogc
@@ -1177,6 +1202,9 @@ void hanel(in FlowState Lft, in FlowState Rght, in FlowState fs, ref ConservedQu
         if (gmodel.is_plasma && gmodel.n_modes > 0 && myConfig.electron_pressure_convection_term) {
             F[cqi.modes+cqi.n_modes-1] += factor*(uLplus*Lft.gas.p_e + uRminus*Rght.gas.p_e);
         }
+    }
+    version(shock_fn_for_turb) {
+        F[cqi.ssf] += factor*(uLplus*rL*Lft.ssf + uRminus*rR*Rght.ssf);
     }
 } // end hanel()
 
@@ -1313,6 +1341,9 @@ void efmflx(in FlowState Lft, in FlowState Rght, in FlowState fs, ref ConservedQ
         //       - for multitemp modes with no free-electrons p_e is zero
         // Add electron pressure work term onto final energy mode
         // F.energies[$-1] += mass_flux * Lft.gas.p_e / Lft.gas.rho; [TODO]
+        version(shock_fn_for_turb) {
+            F[cqi.ssf] += mass_flux * Lft.ssf;
+        }
     } else {
         version(turbulence) {
             foreach(i; 0 .. myConfig.turb_model.nturb) { F[cqi.rhoturb+i] +=  mass_flux * Rght.turb[i]; }
@@ -1324,6 +1355,9 @@ void efmflx(in FlowState Lft, in FlowState Rght, in FlowState fs, ref ConservedQ
         }
         version(multi_T_gas) {
             foreach (i; 0 .. cqi.n_modes) { F[cqi.modes+i] += mass_flux * Rght.gas.u_modes[i]; }
+        }
+        version(shock_fn_for_turb) {
+            F[cqi.ssf] += mass_flux * Rght.ssf;
         }
     }
 } // end efmflx()
@@ -1632,6 +1666,9 @@ void ausm_plus_up(in FlowState Lft, in FlowState Rght, in FlowState fs, ref Cons
         //       - for multitemp modes with no free-electrons p_e is zero
         // Add electron pressure work term onto final energy mode
         // F.energies[nmodes-1] += ru_half * Lft.gas.p_e / Lft.gas.rho;
+        version(shock_fn_for_turb) {
+            F[cqi.ssf] += mass_flux * Lft.ssf;
+        }
     } else {
         // Wind is blowing from the right.
         F[cqi.xMom] += factor*(ru2_half+p_half);
@@ -1648,6 +1685,9 @@ void ausm_plus_up(in FlowState Lft, in FlowState Rght, in FlowState fs, ref Cons
         }
         version(multi_T_gas) {
             foreach (i; 0 .. cqi.n_modes) { F[cqi.modes+i] += mass_flux * Rght.gas.u_modes[i]; }
+        }
+        version(shock_fn_for_turb) {
+            F[cqi.ssf] += mass_flux * Rght.ssf;
         }
     }
 } // end ausm_plus_up()
@@ -1820,6 +1860,9 @@ void hlle(in FlowState Lft, in FlowState Rght, in FlowState fs, ref ConservedQua
                 F[cqi.modes+i] += mass_flux * ((mass_flux >= 0.0) ? Lft.gas.u_modes[i]: Rght.gas.u_modes[i]);
             }
         }
+        version(shock_fn_for_turb) {
+            F[cqi.ssf] += mass_flux * (mass_flux >= 0.0 ? Lft.ssf : Rght.ssf);
+        }
     } else {
         assert(0, "HLLE not implemented for normal gas dynamics");
     }
@@ -1891,11 +1934,15 @@ void hlle2(in FlowState Lft, in FlowState Rght, in FlowState fs, ref ConservedQu
     number SLm = fmin(uL-aL, uhat-ahat);
     number SRp = fmax(uR+aR, uhat+ahat);
 
+    // use mass flux for ssf transport
+    number massFlux = 0.0;
+
     // compute HLLE flux (eqn 9 from ref. [3])
     auto cqi = myConfig.cqi;
     if (SLm >= 0) {
         //Right-going supersonic flow
-        if (cqi.mass==0) F[cqi.mass] += factor*(rL*uL);
+        massFlux = factor*(rL*uL);
+        if (cqi.mass==0) F[cqi.mass] += massFlux;
         F[cqi.xMom] += factor*(rL*uL*uL+pL);
         F[cqi.yMom] += factor*(rL*uL*vL);
         if (cqi.threeD) { F[cqi.zMom] += factor*(rL*uL*wL); }
@@ -1919,7 +1966,8 @@ void hlle2(in FlowState Lft, in FlowState Rght, in FlowState fs, ref ConservedQu
         }
     } else if (SRp <= 0) {
         // Left-going supersonic flow
-        if (cqi.mass==0) F[cqi.mass] += factor*(rR*uR);
+        massFlux = factor*(rR*uR);
+        if (cqi.mass==0) F[cqi.mass] += massFlux;
         F[cqi.xMom] += factor*(rR*uR*uR+pR);
         F[cqi.yMom] += factor*(rR*uR*vR);
         if (cqi.threeD) { F[cqi.zMom] += factor*(rR*uR*wR); }
@@ -1944,7 +1992,8 @@ void hlle2(in FlowState Lft, in FlowState Rght, in FlowState fs, ref ConservedQu
     } else  {
         // subsonic flow
         number ru_half = ( SRp*rL*uL - SLm*rR*uR + SLm*SRp*(rR-rL) )/(SRp-SLm);  // we need this value later for species densities
-        if (cqi.mass==0) F[cqi.mass] += factor*ru_half;
+        massFlux = factor*ru_half;
+        if (cqi.mass==0) F[cqi.mass] += massFlux;
         F[cqi.xMom] += factor*(( SRp*(rL*uL*uL+pL) - SLm*(rR*uR*uR+pR) + SLm*SRp*(rR*uR-rL*uL) )/(SRp-SLm));
         F[cqi.yMom] += factor*(( SRp*(rL*uL*vL) - SLm*(rR*uR*vR) + SLm*SRp*(rR*vR-rL*vL) )/(SRp-SLm));
         if (cqi.threeD) { F[cqi.yMom] += factor*(( SRp*(rL*uL*wL) - SLm*(rR*uR*wR) + SLm*SRp*(rR*wR-rL*wL) )/(SRp-SLm)); }
@@ -1971,6 +2020,9 @@ void hlle2(in FlowState Lft, in FlowState Rght, in FlowState fs, ref ConservedQu
                                             SLm*SRp*(rR*Rght.gas.u_modes[i]-rL*Lft.gas.u_modes[i]) )/(SRp-SLm));
             }
         }
+    }
+    version(shock_fn_for_turb) {
+        F[cqi.ssf] += massFlux * (massFlux > 0.0 ? Lft.ssf : Rght.ssf);
     }
 } // end hlle2()
 
@@ -2008,6 +2060,9 @@ void roe(in FlowState Lft, in FlowState Rght, in FlowState fs,
         if (cqi.n_modes > 0) {
             throw new Error("Roe flux calculator does not support scalar transport: multi-temperature modal energy transport is enabled.");
         }
+    }
+    version(shock_fn_for_turb) {
+        throw new Error("Roe flux calculator does not support scalar transport, but scalar shock function is enabled.");
     }
 
     // Unpack the flow-state vectors for either side of the interface.
@@ -2201,6 +2256,9 @@ void osher(in FlowState Lft, in FlowState Rght, in FlowState fs, ref ConservedQu
                 foreach (i; 0 .. cqi.n_modes) { F[cqi.modes+i] += massFlux * Lft.gas.u_modes[i]; }
             }
         }
+        version(shock_fn_for_turb) {
+            F[cqi.ssf] += massFlux * Lft.ssf;
+        }
     } else {
         version(turbulence) {
             foreach(i; 0 .. myConfig.turb_model.nturb) { F[cqi.rhoturb+i] +=  massFlux * Rght.turb[i]; }
@@ -2212,6 +2270,9 @@ void osher(in FlowState Lft, in FlowState Rght, in FlowState fs, ref ConservedQu
         }
         version(multi_T_gas) {
             foreach (i; 0 .. cqi.n_modes) { F[cqi.modes+i] += massFlux * Rght.gas.u_modes[i]; }
+        }
+        version(shock_fn_for_turb) {
+            F[cqi.ssf] += massFlux * Rght.ssf;
         }
     }
 } // end osher()
@@ -2326,6 +2387,9 @@ void ASF_242(ref FlowState L1fs,ref FlowState L0fs, ref FlowState R0fs, ref Flow
         version(multi_T_gas) {
             foreach (i; 0 .. n_modes) { F[cqi.modes+i] += mass_flux*L0fs.gas.u_modes[i]; }
         }
+        version(shock_fn_for_turb) {
+            F[cqi.ssf] += mass_flux*L0fs.ssf;
+        }
     } else {
         /* Wind is blowing from the right */
         version(turbulence) {
@@ -2338,6 +2402,9 @@ void ASF_242(ref FlowState L1fs,ref FlowState L0fs, ref FlowState R0fs, ref Flow
         }
         version(multi_T_gas) {
             foreach (i; 0 .. n_modes) { F[cqi.modes+i] += mass_flux*R0fs.gas.u_modes[i]; }
+        }
+        version(shock_fn_for_turb) {
+            F[cqi.ssf] += mass_flux*R0fs.ssf;
         }
     }
 } // end ASF_242()

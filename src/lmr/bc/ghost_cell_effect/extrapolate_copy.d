@@ -197,6 +197,9 @@ private:
             size_t nturb = blk.myConfig.turb_model.nturb;
             foreach(it; 0 .. nturb) { fs2.turb[it] = 2.0*fs1.turb[it] - fs0.turb[it]; }
         }
+        version(shock_fn_for_turb) {
+            fs2.ssf = 2.0*fs1.ssf - fs0.ssf;
+        }
         fs2.mu_t = 2.0*fs1.mu_t - fs0.mu_t;
         fs2.k_t = 2.0*fs1.k_t - fs0.k_t;
     } // end linearly_extrapolate_flow()

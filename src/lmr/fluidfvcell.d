@@ -604,6 +604,9 @@ public:
                 }
             }
         }
+        version(shock_fn_for_turb) {
+            myU[cqi.ssf] = fs.gas.rho*fs.ssf;
+        }
         return;
     } // end encode_conserved()
 
@@ -722,6 +725,11 @@ public:
         } else {
             fs.gas.u = u;
         }
+        version(shock_fn_for_turb) {
+            fs.ssf = myU[cqi.ssf] * dinv;
+            if (fs.ssf < 0.0) {fs.ssf = 0.0; myU[cqi.ssf] = 0.0;} // better lower limit will be set below
+            if (fs.ssf > 1.0) {fs.ssf = 1.0; myU[cqi.ssf] = rho;}
+        }
         // Thermochemical species, if appropriate.
         version(multi_species_gas) {
             // scale the species densities such that they sum to the total density (this ensures massfs sum to 1)
@@ -809,6 +817,11 @@ public:
                 foreach(i; 0 .. gmodel.n_modes) {
                     if (fs.gas.T_modes[i]<=0.0) throw new FlowSolverException("update_thermo returned negative T_modes.");
                 }
+            }
+            version(shock_fn_for_turb) {
+                number gamma = rho * fs.gas.a * fs.gas.a / fs.gas.p;
+                number ssf_lim = (gamma - 1.) / (gamma + 1);
+                if (fs.ssf < ssf_lim) {fs.ssf = ssf_lim; myU[cqi.ssf] = ssf_lim * rho;}
             }
             gmodel.update_sound_speed(fs.gas);
             if (myConfig.viscous) gmodel.update_trans_coeffs(fs.gas);
@@ -1234,6 +1247,43 @@ public:
                 if (cqi.n_modes>0){
                     Q[cqi.modes+cqi.n_modes-1] += Q_rE_rad; // FIX-ME old C++ code
                 }
+            }
+        }
+        version(shock_fn_for_turb) {
+            // first source term - reducing the ssf value at shocks
+            number rho = fs.gas.rho;
+            number div = grad.vel[0][0] + grad.vel[1][1];
+            if (myConfig.axisymmetric) {
+                // 2D axisymmetric
+                number v_over_y = fs.vel.y / pos[0].y;
+                div += v_over_y;
+            }
+            if (cqi.threeD) { div += grad.vel[2][2]; }
+
+            // not in Sinha's paper but seems to be useful
+            if (div > 0.0) div = 0.0;
+            // not in Sinha's paper but to avoid boundary layers
+            // pressure jump at shocks should be grid independent
+            number min_p = fs.gas.p;
+            number max_p = min_p;
+            foreach (face; iface) {
+                if(face.fs.gas.p > max_p) max_p = face.fs.gas.p;
+                if(face.fs.gas.p < min_p) min_p = face.fs.gas.p;
+            }
+            immutable double p_fac = myConfig.ssf_min_p_jump; // default: 0.1
+            if (max_p - min_p < p_fac * min_p) div = 0.0;
+
+            Q[cqi.ssf] += rho * fs.ssf * div;
+
+            // second source term - exponential relaxation back to 1.0
+            if (div > -1e-3) {
+                immutable number delta = (cqi.threeD ? volume[0]^^(1./3) : sqrt(volume[0]));
+                number vel_mag_sq = (fs.vel.x)^^2 + (fs.vel.y)^^2;
+                if (myConfig.dimensions == 3) { vel_mag_sq += (fs.vel.z)^^2; }
+                immutable number vel_mag = sqrt(vel_mag_sq);
+                immutable double a = 2.0, b = 2.0;
+                immutable number L = a * delta * (1.0 + b *(1.0 - fs.ssf));
+                Q[cqi.ssf] -= rho * (fs.ssf - 1.0) * vel_mag / L;
             }
         }
         return;

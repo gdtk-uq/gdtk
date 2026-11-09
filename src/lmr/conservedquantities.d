@@ -89,6 +89,7 @@ public:
     size_t divB;
     size_t species;
     size_t modes;
+    size_t ssf;
     string[] names;
 
     this(int dimensions, size_t nturb, bool MHD, size_t nspecies, size_t nmodes, ref GasModel gmodel, ref TurbulenceModel turb_model) {
@@ -148,6 +149,10 @@ public:
                 n += nmodes;
                 foreach (i; 0 .. nmodes) names ~= gmodel.energy_mode_name(to!int(i));
             }
+            version(shock_fn_for_turb) {
+                ssf = n; names ~= "shock-fn"; n++;
+                
+            }
             // Set mass to a nonzero value to indicate no mass equation being solved.
             mass = 999999;
         } else {
@@ -200,6 +205,9 @@ public:
                 n += nmodes;
                 foreach (i; 0 .. nmodes) names ~= gmodel.energy_mode_name(to!int(i));
             }
+            version(shock_fn_for_turb) {
+                ssf = n; names ~= "shock-fn"; n++;
+            }
         }
     } // end constructor
 
@@ -225,7 +233,10 @@ public:
         divB = other.divB;
         species = other.species;
         modes = other.modes;
-	names = other.names.dup;
+        version(shock_fn_for_turb) {
+            ssf = other.ssf;
+        }
+        names = other.names.dup;
     } // end copy constructor
 
     string toString() const
@@ -237,6 +248,9 @@ public:
         repr ~= format(", mass=%d, xMom=%d, yMom=%d, zMom=%d, totEnergy=%d", mass, xMom, yMom, zMom, totEnergy);
         repr ~= format(", rhoturb=%d, xB=%d, yB=%d, zB=%d, psi=%d, divB=%d", rhoturb, xB, yB, zB, psi, divB);
         repr ~= format(", species=%d, modes=%d", species, modes);
+        version(shock_fn_for_turb) {
+            repr ~= format(", ssf=%d", ssf);
+        }
         repr ~= ")";
         return to!string(repr);
     }

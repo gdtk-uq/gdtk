@@ -3010,7 +3010,6 @@ void gasdynamic_implicit_increment_with_moving_grid()
 
 //---------------------------------------------------------------------------
 
-
 void evaluate_electrical_conductivity()
 {
     foreach (blk; parallel(localFluidBlocksBySize,1)) {
@@ -3020,13 +3019,67 @@ void evaluate_electrical_conductivity()
     }
 }
 
-void detect_shocks(int gtl, int ftl)
-// calculate if faces/cells are considered to be influenced by a discontinuity
+version(shock_fn_for_turb) {
+void sinha_shock_sensor()
 {
     foreach (blk; parallel(localFluidBlocksBySize,1)) {
         if (blk.active) {
-            blk.detect_shock_points();
-            blk.shock_faces_to_cells();
+            immutable ssfw = GlobalConfig.ssf_shock_indication; // 0.98
+            immutable c1 = 1.0 + ssfw^^3;
+            immutable c2 = 1.0 - ssfw^^3;
+
+            foreach (cell; blk.cells) {
+                // first calculate the gradient of the scalar shock function
+                Vector3 gradssf = Vector3(0.0, 0.0, 0.0); // initialization
+                foreach (i, face; cell.iface) {
+                    gradssf += face.fs.ssf * cell.outsign[i] * face.n;
+                }
+                gradssf /= cell.volume[0];
+                // second calculate shock sensor
+                const number xsi = dot(cell.fs.vel, gradssf);
+                cell.fs.S = (fabs(xsi) - xsi)/(2. * fabs(xsi)) * (0.5 - 0.5 * tanh(4. * (2. * cell.fs.ssf^^3 - c1) / c2));
+
+            }
+            blk.shock_cells_to_faces();
+        }
+    }
+}
+    
+//---------------------------------------------------------------------------
+void ssfbased_shock_sensor()
+{
+    immutable ssflim = GlobalConfig.ssf_shock_indication; // 0.98
+    immutable fac = 10000;
+    immutable pihalf = 3.14159265359 * 0.5;
+    immutable offset = 0.5 - 0.5 * (atan(fac * (1.0 - ssflim)) / pihalf);
+    immutable scale = 1.0 - (0.5 * (atan(fac * (0.0 - ssflim)) / pihalf) + 0.5 + offset);
+    foreach (blk; parallel(localFluidBlocksBySize,1)) {
+        if (blk.active) {
+            // pure cut value detection
+            foreach (cell; blk.cells) {
+                number value = 1.0 - (0.5 * (atan(fac * (cell.fs.ssf - ssflim)) / pihalf) + 0.5 + offset);
+                if(value.re < 0.0) value = 0.0;
+                cell.fs.S = value * scale;
+            }
+            blk.shock_cells_to_faces();
+        }
+    }
+}
+}
+
+void detect_shocks(int gtl, int ftl)
+// calculate if faces/cells are considered to be influenced by a discontinuity
+{
+    version(shock_fn_for_turb) {
+        ssfbased_shock_sensor();
+        //sinha_shock_sensor();
+    }
+    else {
+        foreach (blk; parallel(localFluidBlocksBySize,1)) {
+            if (blk.active) {
+                blk.detect_shock_points();
+                blk.shock_faces_to_cells();
+            }
         }
     }
 

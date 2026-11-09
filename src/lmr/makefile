@@ -66,6 +66,7 @@ MULTI_T_GAS ?= 1
 MHD ?= 1
 NK ?= 1
 TURBULENCE ?= 1
+SCALAR_SHOCK_FUNCTION ?= 0
 WITH_E4DEBUG ?= 0
 WITH_CHECK_JAC ?=0
 
@@ -302,6 +303,10 @@ endif
 
 ifeq ($(TURBULENCE),1)
     DFLAGS += $(DVERSION)turbulence
+endif
+
+ifeq ($(SCALAR_SHOCK_FUNCTION),1)
+    DFLAGS += $(DVERSION)shock_fn_for_turb
 endif
 
 default: $(PROGRAMS) $(SUB_PROGRAMS)

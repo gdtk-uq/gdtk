@@ -293,7 +293,10 @@ public:
         number[] T_modesMax, u_modesMax;
         number[] T_modesMin, u_modesMin;
     }
-
+    version(shock_fn_for_turb) {
+        Vector3 ssf;
+        number ssfPhi, ssfMax, ssfMin;
+    }
 
     this(size_t nsp, size_t nmodes, size_t nturb)
     {
@@ -340,6 +343,9 @@ public:
         version(multi_T_gas) {
             foreach (ref val; u_modesPhi) { val = -1.0; }
             foreach (ref val; T_modesPhi) { val = -1.0; }
+        }
+        version(shock_fn_for_turb) {
+            ssfPhi = -1.0;
         }
     }
 
@@ -417,6 +423,12 @@ public:
                 T_modesMin[i] = other.T_modesMin[i]; u_modesMin[i] = other.u_modesMin[i];
             }
         }
+        version(shock_fn_for_turb) {
+            ssf = other.ssf;
+            ssfPhi = other.ssfPhi;
+            ssfMax = other.ssfMax;
+            ssfMin = other.ssfMin;
+        }
     } // end copy_values_from()
 
     @nogc
@@ -444,6 +456,9 @@ public:
             foreach(i; 0 .. other.T_modesPhi.length) {
                 T_modesPhi[i] = other.T_modesPhi[i]; u_modesPhi[i] = other.u_modesPhi[i];
             }
+        }
+        version(shock_fn_for_turb) {
+            ssfPhi = other.ssfPhi;
         }
     } // end copy_values_from()
 
@@ -519,6 +534,9 @@ public:
                 // Only one possible gradient value for a single species.
                 rho_s[0].x = 0.0; rho_s[0].y = 0.0; rho_s[0].z = 0.0;
             }
+        }
+        version(shock_fn_for_turb) {
+            mixin(codeForLimits("ssf", "ssf", "ssfPhi", "ssfMax", "ssfMin"));
         }
         // Interpolate on two of the thermodynamic quantities,
         // and fill in the rest based on an EOS call.
@@ -681,6 +699,9 @@ public:
                 rho_s[0].x = 0.0; rho_s[0].y = 0.0; rho_s[0].z = 0.0;
             }
         }
+        version(shock_fn_for_turb) {
+            mixin(codeForLimits("ssf", "ssf", "ssfPhi", "ssfMax", "ssfMin"));
+        }
         // Interpolate on two of the thermodynamic quantities,
         // and fill in the rest based on an EOS call.
         auto nmodes = myConfig.n_modes;
@@ -828,6 +849,9 @@ public:
                 // Only one possible gradient value for a single species.
                 rho_s[0].x = 0.0; rho_s[0].y = 0.0; rho_s[0].z = 0.0;
             }
+        }
+        version(shock_fn_for_turb) {
+            mixin(codeForLimits("ssf", "ssf", "ssfPhi", "ssfMax", "ssfMin"));
         }
         // Interpolate on two of the thermodynamic quantities,
         // and fill in the rest based on an EOS call.
@@ -980,6 +1004,9 @@ public:
                 // Only one possible gradient value for a single species.
                 rho_s[0].x = 0.0; rho_s[0].y = 0.0; rho_s[0].z = 0.0;
             }
+        }
+        version(shock_fn_for_turb) {
+            mixin(codeForLimits("ssf", "ssf", "ssfPhi", "ssfMax", "ssfMin"));
         }
         // Interpolate on two of the thermodynamic quantities,
         // and fill in the rest based on an EOS call.
@@ -1269,6 +1296,9 @@ public:
                 rho_s[0].x = 0.0; rho_s[0].y = 0.0; rho_s[0].z = 0.0;
             }
         }
+        version(shock_fn_for_turb) {
+            mixin(codeForLimits("ssf", "ssf", "ssfPhi", "ssfMax", "ssfMin"));
+        }
         // Interpolate on two of the thermodynamic quantities,
         // and fill in the rest based on an EOS call.
         auto nmodes = myConfig.n_modes;
@@ -1426,6 +1456,9 @@ public:
                 rho_s[0].x = 0.0; rho_s[0].y = 0.0; rho_s[0].z = 0.0;
             }
         }
+        version(shock_fn_for_turb) {
+            ssfPhi = limFactor;
+        }
 
         // Interpolate on two of the thermodynamic quantities,
         // and fill in the rest based on an EOS call.
@@ -1500,6 +1533,9 @@ public:
                 // Only one possible gradient value for a single species.
                 rho_s[0].x = 0.0; rho_s[0].y = 0.0; rho_s[0].z = 0.0;
             }
+        }
+        version(shock_fn_for_turb) {
+            mixin(codeForParkSensor("ssf", "ssf", "ssfPhi", false, true));
         }
         // Interpolate on two of the thermodynamic quantities,
         // and fill in the rest based on an EOS call.
@@ -1598,6 +1634,9 @@ public:
                 // Only one possible gradient value for a single species.
                 rho_s[0].x = 0.0; rho_s[0].y = 0.0; rho_s[0].z = 0.0;
             }
+        }
+        version(shock_fn_for_turb) {
+            mixin(codeForMaxMin("ssf", "ssfMax", "ssfMin"));
         }
         // Interpolate on two of the thermodynamic quantities,
         // and fill in the rest based on an EOS call.
@@ -1698,6 +1737,9 @@ public:
                 rho_s[0].x = 0.0; rho_s[0].y = 0.0; rho_s[0].z = 0.0;
             }
         }
+        version(shock_fn_for_turb) {
+            mixin(codeForMaxMin("ssf", "ssfMax", "ssfMin"));
+        }
         // Interpolate on two of the thermodynamic quantities,
         // and fill in the rest based on an EOS call.
         auto nmodes = myConfig.n_modes;
@@ -1796,6 +1838,9 @@ public:
                 // Only one possible gradient value for a single species.
                 rho_s[0].x = 0.0; rho_s[0].y = 0.0; rho_s[0].z = 0.0;
             }
+        }
+        version(shock_fn_for_turb) {
+            mixin(codeForGradients("ssf", "ssf", "ssfMax", "ssfMin"));
         }
         // Interpolate on two of the thermodynamic quantities,
         // and fill in the rest based on an EOS call.
@@ -1911,6 +1956,9 @@ public:
                 // Only one possible gradient value for a single species.
                 rho_s[0].x = 0.0; rho_s[0].y = 0.0; rho_s[0].z = 0.0;
             }
+        }
+        version(shock_fn_for_turb) {
+            mixin(codeForGradients("ssf"));
         }
         // Interpolate on two of the thermodynamic quantities,
         // and fill in the rest based on an EOS call.
@@ -2029,6 +2077,9 @@ public:
                 rho_s[0].x = 0.0; rho_s[0].y = 0.0; rho_s[0].z = 0.0;
             }
         }
+        version(shock_fn_for_turb) {
+            mixin(codeForFilter("ssfPhi"));
+        }
         // Interpolate on two of the thermodynamic quantities,
         // and fill in the rest based on an EOS call.
         auto nmodes = myConfig.n_modes;
@@ -2102,6 +2153,9 @@ public:
                     rho_sPhi[isp] = fmin(pPhi, rho_sPhi[isp]);
                 }
             }
+        }
+        version(shock_fn_for_turb) {
+            ssfPhi = fmin(pPhi, ssfPhi);
         }
         // Interpolate on two of the thermodynamic quantities,
         // and fill in the rest based on an EOS call.
@@ -2334,6 +2388,9 @@ public:
                         Rght.gas.rho_s[] = IFace.right_cell.fs.gas.rho_s[];
                     }
                 }
+            }
+            version(shock_fn_for_turb) {
+                mixin(codeForReconstruction("ssf","ssf","ssf","ssfPhi"));
             }
             // Interpolate on two of the thermodynamic quantities,
             // and fill in the rest based on an EOS call.
@@ -2641,6 +2698,9 @@ public:
                     }
                 }
             }
+            version(shock_fn_for_turb) {
+                mixin(codeForReconstruction("ssf","ssf","ssf","ssfPhi"));
+            }
             // Interpolate on two of the thermodynamic quantities,
             // and fill in the rest based on an EOS call.
             // If an EOS call fails, fall back to just copying cell-centre data.
@@ -2917,6 +2977,9 @@ public:
                         Lft.gas.rho_s[] = IFace.left_cell.fs.gas.rho_s[];
                     }
                 }
+            }
+            version(shock_fn_for_turb) {
+                mixin(codeForReconstruction("ssf","ssf","ssf","ssfPhi"));
             }
             // Interpolate on two of the thermodynamic quantities,
             // and fill in the rest based on an EOS call.

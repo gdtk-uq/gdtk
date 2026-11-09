@@ -258,6 +258,7 @@ class kwTurbulenceModel : TurbulenceModel {
         number dudy = grad.vel[0][1];
         number dvdx = grad.vel[1][0];
         number dvdy = grad.vel[1][1];
+        number div = dudx + dvdy;
         number dtkedx = grad.turb[0][0];
         number dtkedy = grad.turb[0][1];
         number domegadx = grad.turb[1][0];
@@ -271,10 +272,11 @@ class kwTurbulenceModel : TurbulenceModel {
                 // 2D axisymmetric
                 //number v_over_y = fs.vel.y / pos[0].y;
                 number v_over_y = fs.vel.y / ybar;
+                div += v_over_y;
                 if (use_vorticity_based_source_term) {
                     // TODO: we need to check if there should be a v_over_y term here. KAD 2022-11-09
                     number omega2 = (dvdx-dudy)*(dvdx-dudy);
-                    P_K = fs.mu_t*omega2 - 2.0/3.0 * fs.gas.rho * tke * (dudx + dvdy);
+                    P_K = fs.mu_t*omega2 - 2.0/3.0 * fs.gas.rho * tke * div;
                 } else {
                     // JP.Nap correction from 03-May-2007 (-v_over_y in parentheses)
                     // P_K -= 0.6667 * mu_t * v_over_y * (dudx+dvdy-v_over_y);
@@ -284,18 +286,18 @@ class kwTurbulenceModel : TurbulenceModel {
                         - 2.0/3.0 * fs.mu_t * (dudx + dvdy + v_over_y)
                         * (dudx + dvdy + v_over_y)
                         + 2.0 * fs.mu_t * (v_over_y) * (v_over_y)
-                        - 2.0/3.0 * fs.gas.rho * tke * (dudx + dvdy + v_over_y);
+                        - 2.0/3.0 * fs.gas.rho * tke * div;
                 }
                 WWS = 0.25 * (dvdx - dudy) * (dvdx - dudy) * v_over_y ;
             } else {
                 // 2D cartesian
                 if (use_vorticity_based_source_term) {
                     number omega2 = (dvdx-dudy)*(dvdx-dudy);
-                    P_K = fs.mu_t*omega2 - 2.0/3.0 * fs.gas.rho * tke * (dudx + dvdy);
+                    P_K = fs.mu_t*omega2 - 2.0/3.0 * fs.gas.rho * tke * div;
                 } else {
-                    P_K = 1.3333 * fs.mu_t * (dudx*dudx - dudx*dvdy + dvdy*dvdy)
+                    P_K = 4.0/3.0 * fs.mu_t * (dudx*dudx - dudx*dvdy + dvdy*dvdy)
                         + fs.mu_t * (dudy + dvdx) * (dudy + dvdx)
-                        - 0.66667 * fs.gas.rho * tke * (dudx + dvdy);
+                        - 2.0/3.0 * fs.gas.rho * tke * div;
                 }
                 WWS = 0.0 ;
             }
@@ -309,9 +311,10 @@ class kwTurbulenceModel : TurbulenceModel {
             number dtkedz = grad.turb[0][2];
             number domegadz = grad.turb[1][2];
             // 3D cartesian
+            div += dwdz;
             if (use_vorticity_based_source_term) {
                 number omega2 = (dwdy-dvdz)*(dwdy-dvdz) + (dudz-dwdx)*(dudz-dwdx) + (dvdx-dudy)*(dvdx-dudy);
-                P_K = fs.mu_t*omega2 - 2.0/3.0 * fs.gas.rho * tke * (dudx + dvdy + dwdz);
+                P_K = fs.mu_t*omega2 - 2.0/3.0 * fs.gas.rho * tke * div;
             } else {
                 P_K = 2.0 * fs.mu_t * (dudx*dudx + dvdy*dvdy + dwdz*dwdz)
                     - 2.0/3.0 * fs.mu_t * (dudx + dvdy + dwdz) * (dudx + dvdy + dwdz)
@@ -328,6 +331,19 @@ class kwTurbulenceModel : TurbulenceModel {
                 + 0.25 * (dudz - dwdx) * (dwdy - dvdz) * (dudy + dvdx)
                 + 0.25 * (dvdx - dudy) * (dudz - dwdx) * (dwdy + dvdx) ;
         } // end if myConfig.dimensions
+
+        version(shock_fn_for_turb) {
+            // Using the S variable is only for output purpose. The ssfbased_shock_sensor() calulation
+            // could be done here without storing S. ssf is calculate per cell and no broadening of the 
+            // shock indicated region is intended.
+            if (fs.S > 0.1) { // the limit 0.1 is arbitrarily taken in the range ]0,1[ 
+                number gamma = fs.gas.a * fs.gas.a * fs.gas.rho / fs.gas.p;
+                number min_ssf = (gamma - 1.0) / (gamma + 1.0);
+                number limited_ssf = fs.ssf > min_ssf ? fs.ssf : min_ssf;
+                number b1 = 0.4 * (1.0 - sqrt((limited_ssf - min_ssf) / (1.0 - min_ssf)));
+                P_K = -2.0/3.0 * fs.gas.rho * tke * div * (1. - b1);
+            }
+        }
 
         // tke destruction term
         D_K = beta_star * fs.gas.rho * tke * omega;

@@ -497,6 +497,10 @@ private:
                 f.F[cqi.modes+i] = massFlux*fstate.gas.u_modes[i];
             }
         }
+        version(shock_fn_for_turb) {
+            // TODO: RJG - replace with inflow state rather than 1.0
+            f.F[cqi.ssf] = massFlux * 1.0; // magic number: 1.0 is hard-coded inflow value.
+        }
     } // end apply_to_single_face()
 
 } // end class BFE_ConstFlux
@@ -616,6 +620,9 @@ private:
             version(multi_T_gas) {
                 foreach (i; 0 .. cqi.n_modes) { face.F[cqi.modes+i] = mass_flux * fs.gas.u_modes[i]; }
             }
+            version(shock_fn_for_turb) {
+                face.F[cqi.ssf] = mass_flux * fs.ssf;
+            }
         } else {
             // We have a situation where the nominal mass flux
             // indicates that flow should be coming into the domain.
@@ -639,6 +646,9 @@ private:
             }
             version(multi_T_gas) {
                 foreach (i; 0 .. cqi.n_modes) { face.F[cqi.modes+i] = 0.0; }
+            }
+            version(shock_fn_for_turb) {
+                face.F[cqi.ssf] = 0.0;
             }
         }
         return;

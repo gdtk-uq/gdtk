@@ -1646,6 +1646,7 @@ public:
         nitems += nspecies*2; // for massf and rho_s
         version(MHD) { nitems += 5; }
         version(turbulence) { nitems += myConfig.turb_model.nturb; }
+        version(shock_fn_for_turb) { nitems += 1; }
 
         version(complex_numbers) {
             nitems *= 2;
@@ -1798,6 +1799,9 @@ public:
                     outgoing_flowstate_buf[ii++] = fs.mu_t.re; version(complex_numbers) { outgoing_flowstate_buf[ii++] = fs.mu_t.im; }
                     outgoing_flowstate_buf[ii++] = fs.k_t.re; version(complex_numbers) { outgoing_flowstate_buf[ii++] = fs.k_t.im; }
                     outgoing_flowstate_buf[ii++] = fs.S.re; version(complex_numbers) { outgoing_flowstate_buf[ii++] = fs.S.im; }
+                    version(shock_fn_for_turb) {
+                        outgoing_flowstate_buf[ii++] = fs.ssf.re; version(complex_numbers) { outgoing_flowstate_buf[ii++] = fs.ssf.im; }
+                    }
                 }
                 version(mpi_timeouts) {
                     MPI_Request send_request;
@@ -1885,6 +1889,9 @@ public:
                     fs.mu_t.re = incoming_flowstate_buf[ii++]; version(complex_numbers) { fs.mu_t.im = incoming_flowstate_buf[ii++]; }
                     fs.k_t.re = incoming_flowstate_buf[ii++]; version(complex_numbers) { fs.k_t.im = incoming_flowstate_buf[ii++]; }
                     fs.S.re = incoming_flowstate_buf[ii++]; version(complex_numbers) { fs.S.im = incoming_flowstate_buf[ii++]; }
+                    version(shock_fn_for_turb) {
+                        fs.ssf.re = incoming_flowstate_buf[ii++]; version(complex_numbers) { fs.ssf.im = incoming_flowstate_buf[ii++]; }
+                    }
                 }
             } else {
                 // The other block happens to be in this MPI process so

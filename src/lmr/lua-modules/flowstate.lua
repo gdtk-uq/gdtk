@@ -33,6 +33,7 @@ local FlowState_defaults = {
    mu_t = 0.0, -- turbulence viscosity, Pa.s
    k_t = 0.0, -- turbulence conductivity
    S = 0, -- shock indicator
+   ssf = 1.0, -- shock scalar function (1.0 in free stream)
 }
 
 -- Prototype for the FlowState class.
@@ -53,7 +54,7 @@ function FlowState:new(o)
                                  "quality", "massf",
                                  "velx", "vely", "velz",
                                  "Bx", "By", "Bz", "psi", "divB",
-                                 "tke", "omega", "nuhat", "mu_t", "k_t", "S"})
+                                 "tke", "omega", "nuhat", "mu_t", "k_t", "S", "ssf"})
    if not flag then
       error("Invalid name for item supplied to FlowState constructor.", 2)
    end
@@ -153,7 +154,7 @@ function FlowState:toJSONString()
 			     velx=self.velx, vely=self.vely, velz=self.velz,
 			     Bx=self.Bx, By=self.By, Bz=self.Bz, psi=self.psi, divB=self.divB,
 			     turb=self.turb, mu_t=self.mu_t, k_t=self.k_t,
-			     S=self.S}
+			     S=self.S, ssf=self.ssf}
    return _FlowState.toJSONString(fs)
 end
 

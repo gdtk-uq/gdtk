@@ -64,6 +64,9 @@ public:
     number mu_t;   // turbulence viscosity
     number k_t;    // turbulence thermal-conductivity
     number S;         // shock indicator
+    version(shock_fn_for_turb) {
+        number ssf; // scalar shock function
+    }
 
     @disable this();
 
@@ -78,7 +81,9 @@ public:
          in Vector3 B_init=Vector3(0.0,0.0,0.0),
          in double psi_init=0.0, in double divB_init=1.0,
          in double mu_t_init=0.0, in double k_t_init=0.0,
-         in double S_init=0.0)
+         in double S_init=0.0,
+         in double ssf_init=1.0
+         )
     {
         gas = GasState(gm, p_init, T_init, T_modes_init, massf_init, quality_init);
         vel = vel_init;
@@ -93,6 +98,9 @@ public:
         mu_t = mu_t_init;
         k_t = k_t_init;
         S = S_init;
+        version(shock_fn_for_turb) {
+            ssf = ssf_init;
+        }
     }
 
     this(in FlowState other, GasModel gm)
@@ -111,6 +119,9 @@ public:
         mu_t = other.mu_t;
         k_t = other.k_t;
         S = other.S;
+        version(shock_fn_for_turb) {
+            ssf = other.ssf;
+        }
     }
 
     this(in FlowState other)
@@ -128,6 +139,9 @@ public:
         mu_t = other.mu_t;
         k_t = other.k_t;
         S = other.S;
+        version(shock_fn_for_turb) {
+            ssf = other.ssf;
+        }
     }
 
     this(GasModel gm, size_t nturb)
@@ -145,6 +159,9 @@ public:
         mu_t = 0.0;
         k_t = 0.0;
         S = 0.0;
+        version(shock_fn_for_turb) {
+            ssf = 1.0;
+        }
     }
 
     this(in JSONValue json_data, GasModel gm)
@@ -182,6 +199,9 @@ public:
         mu_t = getJSONdouble(json_data, "mu_t", 0.0);
         k_t = getJSONdouble(json_data, "k_t", 0.0);
         S = getJSONdouble(json_data, "S", 0.0);
+        version(shock_fn_for_turb) {
+            ssf = getJSONdouble(json_data, "ssf", 1.0);
+        }
     }
 
     FlowState dup() const
@@ -207,6 +227,9 @@ public:
         mu_t = other.mu_t;
         k_t = other.k_t;
         S = other.S;
+        version(shock_fn_for_turb) {
+            ssf = other.ssf;
+        }
     }
 
     @nogc
@@ -239,6 +262,9 @@ public:
         mu_t = w0*fs0.mu_t + w1*fs1.mu_t;
         k_t = w0*fs0.k_t + w1*fs1.k_t;
         S = w0*fs0.S + w1*fs1.S;
+        version(shock_fn_for_turb) {
+            ssf = w0*fs0.ssf + w1*fs1.ssf;
+        }
     } // end copy_average_values_from()
 
     void copy_average_values_from(in FlowState*[] others, GasModel gm)
@@ -270,6 +296,9 @@ public:
         mu_t = 0.0;
         k_t = 0.0;
         S = 0.0; // Shock detector is no longer necessarily an integer flag.
+        version(shock_fn_for_turb) {
+            ssf = 0.0;
+        }
         foreach(other; others) {
             vel.x += other.vel.x; vel.y += other.vel.y; vel.z += other.vel.z;
             version(MHD) {
@@ -283,6 +312,9 @@ public:
             mu_t += other.mu_t;
             k_t += other.k_t;
             S += other.S;
+            version(shock_fn_for_turb) {
+                ssf += other.ssf;
+            }
         }
         number scale = 1.0/to!number(n);
         vel *= scale;
@@ -297,6 +329,9 @@ public:
         mu_t *= scale;
         k_t *= scale;
         S = S;
+        version(shock_fn_for_turb) {
+            ssf *= scale;
+        }
     } // end copy_average_values_from()
 
     string toString() const
@@ -317,6 +352,9 @@ public:
         repr ~= ", k_t=" ~ to!string(k_t);
         repr ~= ", S=" ~ to!string(S);
         repr ~= ", E=" ~ to!string(electric_field);
+        version(shock_fn_for_turb) {
+            repr ~= ", ssf=" ~ to!string(ssf);
+        }
         repr ~= ")";
         return to!string(repr);
     }
@@ -362,6 +400,9 @@ public:
         formattedWrite(writer, ", \"mu_t\": %.18e", mu_t.re);
         formattedWrite(writer, ", \"k_t\": %.18e", k_t.re);
         formattedWrite(writer, ", \"S\": %.18e", S.re);
+        version(shock_fn_for_turb) {
+            formattedWrite(writer, ", \"ssf\": %.18e", ssf.re);
+        }
         formattedWrite(writer, "}");
         return writer.data;
     } // end toJSONString()
@@ -427,6 +468,9 @@ version(complex_numbers) {
         }
         mu_t.im = 0.0;
         k_t.im = 0.0;
+        version(shock_fn_for_turb) {
+            ssf.im = 0.0;
+        }
     } // end clear_imaginary_components()
 } // end version(complex)
 

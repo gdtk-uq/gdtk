@@ -1300,6 +1300,11 @@ final class GlobalConfig {
     static TurbulenceModel turb_model;
     static ConductivityModel conductivity_model;
     static BlockZone[] turbulent_zones;
+    // These are used to modify k-omega model
+    // Scalar shock function minimal pressure jump
+    shared static double ssf_min_p_jump = 0.1;
+    // Scalar shock function value to indicate a shock
+    shared static double ssf_shock_indication = 0.98;
     //
     // Indicate presence of user-defined source terms
     shared static string udf_source_terms_file; // empty to start
@@ -1574,6 +1579,8 @@ public:
     TurbulenceModel turb_model;
     ConductivityModel conductivity_model;
     BlockZone[] turbulent_zones;
+    double ssf_min_p_jump;
+    double ssf_shock_indication;
     //
     bool udf_source_terms;
     //
@@ -1647,7 +1654,7 @@ public:
         with_local_time_stepping = cfg.with_local_time_stepping;
         local_time_stepping_limit_factor = cfg.local_time_stepping_limit_factor;
         perturbation_for_real_differences = cfg.perturbation_for_real_differences;
-	with_super_time_stepping = cfg.with_super_time_stepping;
+        with_super_time_stepping = cfg.with_super_time_stepping;
         with_super_time_stepping_flexible_stages = cfg.with_super_time_stepping_flexible_stages;
         grid_motion = cfg.grid_motion;
         udf_grid_motion_file = cfg.udf_grid_motion_file;
@@ -1768,6 +1775,8 @@ public:
         turb_model = cfg.turb_model.dup;
         conductivity_model = create_conductivity_model(cfg.conductivity_model_name, cfg.gmodel_master);
         foreach (bz; cfg.turbulent_zones) { turbulent_zones ~= new BlockZone(bz); }
+        ssf_min_p_jump = cfg.ssf_min_p_jump;
+        ssf_shock_indication = cfg.ssf_shock_indication;
         //
         udf_source_terms = cfg.udf_source_terms;
         //
@@ -2105,11 +2114,11 @@ void set_config_for_core(JSONValue jsonData)
         writeln("  residual_smoothing: ", cfg.residual_smoothing);
         writeln("  with_local_time_stepping: ", cfg.with_local_time_stepping);
         writeln("  local_time_stepping_limit_factor: ", cfg.local_time_stepping_limit_factor);
-	writeln("  with_super_time_stepping: ", cfg.with_super_time_stepping);
+        writeln("  with_super_time_stepping: ", cfg.with_super_time_stepping);
         writeln("  with_super_time_stepping_flexible_stages: ", cfg.with_super_time_stepping_flexible_stages);
         writeln("  max_attempts_for_step: ", cfg.max_attempts_for_step);
         writeln("  perturbation_for_real_differences: ", cfg.perturbation_for_real_differences);
-	writeln("  grid_motion: ", grid_motion_name(cfg.grid_motion));
+        writeln("  grid_motion: ", grid_motion_name(cfg.grid_motion));
         writeln("  write_vertex_velocities: ", cfg.write_vertex_velocities);
         writeln("  udf_grid_motion_file: ", to!string(cfg.udf_grid_motion_file));
         writeln("  shock_fitting_delay: ", cfg.shock_fitting_delay);
@@ -2219,6 +2228,8 @@ void set_config_for_core(JSONValue jsonData)
     mixin(update_double("max_mu_t_factor", "max_mu_t_factor"));
     mixin(update_double("transient_mu_t_factor", "transient_mu_t_factor"));
     mixin(update_double("freestream_turbulent_intensity", "freestream_turbulent_intensity"));
+    mixin(update_double("ssf_min_p_jump", "ssf_min_p_jump"));
+    mixin(update_double("ssf_shock_indication", "ssf_shock_indication"));
     cfg.turb_model = init_turbulence_model(cfg.turbulence_model_name, jsonData);
     cfg.conductivity_model =  create_conductivity_model(cfg.conductivity_model_name, cfg.gmodel_master);
     if (cfg.verbosity_level > 1) {
@@ -2250,6 +2261,8 @@ void set_config_for_core(JSONValue jsonData)
         writeln("  transient_mu_t_factor: ", cfg.transient_mu_t_factor);
         writeln("  nturb equations: ", cfg.turb_model.nturb);
         writeln("  freestream_turbulent_intensity: ", cfg.freestream_turbulent_intensity);
+        writeln("  ssf_min_p_jump: ", cfg.ssf_min_p_jump);
+        writeln("  ssf_shock_indication: ", cfg.ssf_shock_indication);
     }
     //
     configCheckPoint3();
@@ -2575,6 +2588,9 @@ void set_config_for_blocks(JSONValue jsonData)
 void configCheckPoint1()
 {
     alias cfg = GlobalConfig;
+    version(shock_fn_for_turb) {
+        cfg.do_shock_detect = true;
+    }
     if (cfg.suppress_reconstruction_at_shocks) {
         cfg.do_shock_detect = true;
     }

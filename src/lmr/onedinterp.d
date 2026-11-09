@@ -263,6 +263,11 @@ void interp_l2r2(ref FlowState cL1fs, ref FlowState cL0fs, ref FlowState cR0fs, 
                                Lft.turb[it], Rght.turb[it], beta);
         }
     }
+    version(shock_fn_for_turb) {
+        interp_l2r2_scalar(cL1fs.ssf, cL0fs.ssf, cR0fs.ssf, cR1fs.ssf,
+                           idi, apply_limiter, extrema_clipping,epsilon_van_albada,
+                           Lft.ssf, Rght.ssf, beta);
+    }
     auto gL1 = &(cL1fs.gas); // Avoid construction of another object.
     auto gL0 = &(cL0fs.gas);
     auto gR0 = &(cR0fs.gas);
@@ -434,6 +439,11 @@ void interp_l3r3(ref FlowState cL2fs, ref FlowState cL1fs, ref FlowState cL0fs, 
                                idi, apply_limiter, extrema_clipping, epsilon_van_albada,
                                Lft.turb[it], Rght.turb[it], beta);
         }
+    }
+    version(shock_fn_for_turb) {
+        interp_l3r3_scalar(cL2fs.ssf, cL1fs.ssf, cL0fs.ssf, cR0fs.ssf, cR1fs.ssf, cR2fs.ssf,
+                           idi, apply_limiter, extrema_clipping, epsilon_van_albada,
+                           Lft.ssf, Rght.ssf, beta);
     }
     auto gL2 = &(cL2fs.gas); // Avoid construction of another object.
     auto gL1 = &(cL1fs.gas); // Avoid construction of another object.
@@ -1053,6 +1063,11 @@ public:
                                    Lft.turb[it], Rght.turb[it], beta);
                 }
         }
+        version(shock_fn_for_turb) {
+            interp_l3r3_scalar(cL2.fs.ssf, cL1.fs.ssf, cL0.fs.ssf,
+                               cR0.fs.ssf, cR1.fs.ssf, cR2.fs.ssf,
+                               Lft.ssf, Rght.ssf, beta);
+        }
         auto gL2 = &(cL2.fs.gas); // Avoid construction of another object.
         auto gL1 = &(cL1.fs.gas);
         auto gL0 = &(cL0.fs.gas);
@@ -1304,6 +1319,10 @@ public:
                                        cR1.fs.turb[it], Lft.turb[it], Rght.turb[it], beta);
                 }
         }
+        version(shock_fn_for_turb) {
+                interp_l2r2_scalar(cL1.fs.ssf, cL0.fs.ssf, cR0.fs.ssf, cR1.fs.ssf,
+                                   Lft.ssf, Rght.ssf, beta);
+        }
         auto gL1 = &(cL1.fs.gas); // Avoid construction of another object.
         auto gL0 = &(cL0.fs.gas);
         auto gR0 = &(cR0.fs.gas);
@@ -1531,6 +1550,10 @@ public:
                     interp_l2r1_scalar(cL1.fs.turb[it], cL0.fs.turb[it], cR0.fs.turb[it],
                                        Lft.turb[it], Rght.turb[it], beta);
                 }
+        }
+        version(shock_fn_for_turb) {
+                interp_l2r1_scalar(cL1.fs.ssf, cL0.fs.ssf, cR0.fs.ssf,
+                                   Lft.ssf, Rght.ssf, beta);
         }
         auto gL1 = &(cL1.fs.gas); auto gL0 = &(cL0.fs.gas); auto gR0 = &(cR0.fs.gas);
 
@@ -1760,6 +1783,10 @@ public:
                                        Lft.turb[it], Rght.turb[it], beta);
                 }
         }
+        version(shock_fn_for_turb) {
+                interp_l1r2_scalar(cL0.fs.ssf, cR0.fs.ssf, cR1.fs.ssf,
+                                   Lft.ssf, Rght.ssf, beta);
+        }
         auto gL0 = &(cL0.fs.gas); auto gR0 = &(cR0.fs.gas); auto gR1 = &(cR1.fs.gas);
 
         version(multi_species_gas) {
@@ -1988,6 +2015,9 @@ public:
                     Lft.turb[it] = weight_scalar(cL0.fs.turb[it], cL1.fs.turb[it]);
                 }
         }
+        version(shock_fn_for_turb) {
+            Lft.ssf = weight_scalar(cL0.fs.ssf, cL1.fs.ssf);
+        }
         auto gL1 = &(cL1.fs.gas); auto gL0 = &(cL0.fs.gas);
 
         version(multi_species_gas) {
@@ -2185,6 +2215,9 @@ public:
                 foreach (it; 0 .. myConfig.turb_model.nturb){
                     Rght.turb[it] = weight_scalar(cR0.fs.turb[it], cR1.fs.turb[it]);
                 }
+        }
+        version(shock_fn_for_turb) {
+            Rght.ssf = weight_scalar(cR0.fs.ssf, cR1.fs.ssf);
         }
         auto gR0 = &(cR0.fs.gas); auto gR1 = &(cR1.fs.gas);
 

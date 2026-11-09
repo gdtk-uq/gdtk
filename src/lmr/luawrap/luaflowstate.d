@@ -41,7 +41,7 @@ immutable string[] validFlowStateFields = ["p", "T", "T_modes", "p_e",
                                            "velx", "vely", "velz",
                                            "Bx", "By", "Bz", "psi", "divB",
                                            "turb", "mu_t", "k_t", "S",
-                                           "tke", "omega", "nu_hat"];
+                                           "tke", "omega", "nu_hat", "ssf"];
 static const(FlowState*)[] flowStateStore;
 
 FlowState* checkFlowState(lua_State* L, int index)
@@ -280,9 +280,13 @@ The value should be a number.`;
 
     // Shock detector value.
     double S = getNumberFromTable(L, tblindx, "S", false, 0.0, true, format(errMsgTmplt, "S"));
+    // Sinha: scalar shock function
+    // We choose 1.0 as default value, since this represented "no shock" which seems like
+    // a reasonable assumption across most of a flow field
+    double ssf = getNumberFromTable(L, tblindx, "ssf", false, 1.0, true, format(errMsgTmplt, "ssf"));
 
     FlowState* fs = new FlowState(managedGasModel, p, T, T_modes, vel, turb0, massf, quality, B,
-                                  psi, divB, mu_t, k_t, S);
+                                  psi, divB, mu_t, k_t, S, ssf);
     return fs;
 } // end makeFlowStateFromTable()
 
@@ -385,6 +389,10 @@ void pushFlowStateToTable(lua_State* L, int tblIdx, in FlowState fs, GasModel gm
         mixin(pushFSVecVar("B"));
         mixin(pushFSVar("psi"));
         mixin(pushFSVar("divB"));
+    }
+    mixin(pushFSVar("S"));
+    version(shock_fn_for_turb) {
+        mixin(pushFSVar("ssf"));
     }
 }
 
@@ -540,6 +548,10 @@ extern(C) int fromTable(lua_State* L)
     }
     mixin(checkFSVar("mu_t"));
     mixin(checkFSVar("k_t"));
+    mixin(checkFSVar("S"));
+    version(shock_fn_for_turb) {
+        mixin(checkFSVar("ssf"));
+    }
     return 0;
 }
 

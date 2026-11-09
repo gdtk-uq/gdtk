@@ -324,6 +324,12 @@ void printVersion(bool shortVersion=true)
         } else {
             writeln("   no-turbulence-modelling");
         }
+        version(shock_fn_for_turb) {
+            writeln("   scalar-shock-function");
+        } else {
+            writeln("   no-scalar-shock-function");
+        }
+        
     }
 }
 

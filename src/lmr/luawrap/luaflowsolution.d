@@ -641,6 +641,14 @@ void plottingTableToFlowStateTable(lua_State *L)
     }
     lua_setfield(L, tblIdx, "turb");
 
+    // 6. Convert shock quantities
+    lua_getfield(L, tblIdx, "shock-detector");
+    lua_setfield(L, tblIdx, "S");
+    version (shock_fn_for_turb) {
+        lua_getfield(L, tblIdx, "shock-fn");
+        lua_setfield(L, tblIdx, "ssf");
+    }
+
 }
 
 extern(C) int get_cell_data(lua_State* L)

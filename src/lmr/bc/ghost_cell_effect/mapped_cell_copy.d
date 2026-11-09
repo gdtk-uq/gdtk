@@ -848,6 +848,9 @@ public:
                     buf[ii++] = fs.mu_t.re; version(complex_numbers) { buf[ii++] = fs.mu_t.im; }
                     buf[ii++] = fs.k_t.re; version(complex_numbers) { buf[ii++] = fs.k_t.im; }
                     buf[ii++] = fs.S.re; version(complex_numbers) { buf[ii++] = fs.S.im; }
+                    version(shock_fn_for_turb) {
+                        buf[ii++] = fs.ssf.re; version(complex_numbers) { buf[ii++] = fs.ssf.im; }
+                    }
                 }
                 version(mpi_timeouts) {
                     MPI_Request send_request;
@@ -925,6 +928,9 @@ public:
                     fs.mu_t.re = buf[ii++]; version(complex_numbers) { fs.mu_t.im = buf[ii++]; }
                     fs.k_t.re = buf[ii++]; version(complex_numbers) { fs.k_t.im = buf[ii++]; }
                     fs.S.re = buf[ii++]; version(complex_numbers) { fs.S.im = buf[ii++]; }
+                    version(shock_fn_for_turb) {
+                        fs.ssf.re = buf[ii++]; version(complex_numbers) { fs.ssf.im = buf[ii++]; }
+                    }
                 }
             }
         } else { // not mpi_parallel
@@ -1036,6 +1042,7 @@ public:
         version(turbulence) { nitems += myConfig.turb_model.nturb*6; }
         nitems += nmodes*12;
         nitems += nspecies*6;
+        version(shock_fn_for_turb) { nitems += 6; }
         version(complex_numbers) {
             nitems *= 2;
         }
@@ -1203,6 +1210,14 @@ public:
                             buf[ii++] = c.u_modesMax[j].re; version(complex_numbers) { buf[ii++] = c.u_modesMax[j].im; }
                         }
                     }
+                    version(shock_fn_for_turb) {
+                        buf[ii++] = c.ssf.x.re; version(complex_numbers) { buf[ii++] = c.ssf.x.im; }
+                        buf[ii++] = c.ssf.y.re; version(complex_numbers) { buf[ii++] = c.ssf.y.im; }
+                        buf[ii++] = c.ssf.z.re; version(complex_numbers) { buf[ii++] = c.ssf.z.im; }
+                        buf[ii++] = c.ssfPhi.re; version(complex_numbers) { buf[ii++] = c.ssfPhi.im; }
+                        buf[ii++] = c.ssfMin.re; version(complex_numbers) { buf[ii++] = c.ssfMin.im; }
+                        buf[ii++] = c.ssfMax.re; version(complex_numbers) { buf[ii++] = c.ssfMax.im; }
+                    }
                 }
                 version(mpi_timeouts) {
                     MPI_Request send_request;
@@ -1352,6 +1367,14 @@ public:
                             c.u_modesMin[j].re = buf[ii++]; version(complex_numbers) { c.u_modesMin[j].im = buf[ii++]; }
                             c.u_modesMax[j].re = buf[ii++]; version(complex_numbers) { c.u_modesMax[j].im = buf[ii++]; }
                         }
+                    }
+                    version(shock_fn_for_turb) {
+                        c.ssf.x.re = buf[ii++]; version(complex_numbers) { c.ssf.x.im = buf[ii++]; }
+                        c.ssf.y.re = buf[ii++]; version(complex_numbers) { c.ssf.y.im = buf[ii++]; }
+                        c.ssf.z.re = buf[ii++]; version(complex_numbers) { c.ssf.z.im = buf[ii++]; }
+                        c.ssfPhi.re = buf[ii++]; version(complex_numbers) { c.ssfPhi.im = buf[ii++]; }
+                        c.ssfMin.re = buf[ii++]; version(complex_numbers) { c.ssfMin.im = buf[ii++]; }
+                        c.ssfMax.re = buf[ii++]; version(complex_numbers) { c.ssfMax.im = buf[ii++]; }
                     }
                 }
             }
