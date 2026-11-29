@@ -3071,8 +3071,8 @@ void detect_shocks(int gtl, int ftl)
 // calculate if faces/cells are considered to be influenced by a discontinuity
 {
     version(shock_fn_for_turb) {
-        ssfbased_shock_sensor();
-        //sinha_shock_sensor();
+        //ssfbased_shock_sensor();
+        sinha_shock_sensor();
     }
     else {
         foreach (blk; parallel(localFluidBlocksBySize,1)) {
