@@ -54,6 +54,14 @@ options ([+] can be repeated):
      Increase the verbosity during grid conversion process.
  -t, --grid-type=gziptext|rawbinary
      Set the grid type. Default: gziptext
+ --rel-diff
+     Default: 1.0e-6
+     maximum relative difference tolerated when matching face positions
+     (Setting 0.0 := do NOT use this criterion, see dlang:isClose)
+ --abs-diff
+     Default: 1.0e-10
+     maximum absolute difference tolerated when matching face positions
+     (Setting 0.0 := do NOT use this criterion, see dlang:isClose)
 
 `, cmdName, lmrCfg.savedSgridDir, lmrCfg.gridDirectory, lmrCfg.savedSgridDir);
 }
@@ -64,12 +72,16 @@ int main_(string[] args)
 {
     int verbosity = 0;
     GridType gridType;
+    double maxRelDiff = 1.0e-6;
+    double maxAbsDiff = 1.0e-10;
     try {
         getopt(args,
                config.bundling,
                "v|verbose+", &verbosity,
                config.noBundling,
-               "t|grid-type", &gridType
+               "t|grid-type", &gridType,
+               "rel-diff", &maxRelDiff,
+               "abs-diff", &maxAbsDiff
                );
     } catch (Exception e) {
         writefln("Eilmer %s program quitting.", cmdName);
@@ -136,7 +148,7 @@ int main_(string[] args)
     string[size_t][size_t] newTags;
     string[CellAndFaceId][size_t] globalFaceTags;
     BlockAndBoundary[BlockAndBoundary] connMap;
-    convertConnections(gridMetadata, sgrids, mappedCellsList, newTags, globalFaceTags, connMap);
+    convertConnections(gridMetadata, sgrids, maxRelDiff, maxAbsDiff, mappedCellsList, newTags, globalFaceTags, connMap);
 
     /* 4. Move structured grid out of the way */
     if (exists(lmrCfg.savedSgridDir)) {
@@ -231,9 +243,11 @@ void createFaceMap(size_t bid, StructuredGrid sgrid, size_t face, ref CellAndFac
    }
 }
 
-void convertConnections(JSONValue gridMetadata, StructuredGrid[] sgrids, ref BlockAndCellId[string][size_t] mappedCellsList,
-                        ref string[size_t][size_t] newTags, ref string[CellAndFaceId][size_t] globalFaceTags,
-                        ref BlockAndBoundary[BlockAndBoundary] connMap)
+void convertConnections(JSONValue gridMetadata, StructuredGrid[] sgrids,
+    double maxRelDiff, double maxAbsDiff,
+    ref BlockAndCellId[string][size_t] mappedCellsList,
+    ref string[size_t][size_t] newTags, ref string[CellAndFaceId][size_t] globalFaceTags,
+    ref BlockAndBoundary[BlockAndBoundary] connMap)
 {
     auto gridConns = gridMetadata["grid-connections"].array;
     foreach (conn; gridConns) {
@@ -254,7 +268,7 @@ void convertConnections(JSONValue gridMetadata, StructuredGrid[] sgrids, ref Blo
             string tagFound;
             bool found = false;
             foreach (tagB, infoB; facesB) {
-                if (approxEqualVectors(infoA.facePos, infoB.facePos, 1.0e-6, 1.0e-10)) {
+                if (approxEqualVectors(infoA.facePos, infoB.facePos, maxRelDiff, maxAbsDiff)) {
                     mappedCellsList[idA][tagA] = BlockAndCellId(idB, infoB.cellId);
                     mappedCellsList[idB][tagB] = BlockAndCellId(idA, infoA.cellId);
                     tagFound = tagB;
