@@ -498,7 +498,6 @@ public:
     void update_3D_geometric_data(size_t gtl, bool true_centroid)
     {
         string msg = "FVCell.update_3D_geometric_data(): ";
-        number iL, jL, kL;
         switch (vtx.length) {
         case 4:
             tetrahedron_properties(vtx[0].pos[gtl], vtx[1].pos[gtl],
@@ -507,6 +506,7 @@ public:
             iLength = L_min; jLength = L_min; kLength = L_min;
             break;
         case 8:
+            number iL, jL, kL;
             hex_cell_properties(vtx[0].pos[gtl], vtx[1].pos[gtl], vtx[2].pos[gtl], vtx[3].pos[gtl],
                                 vtx[4].pos[gtl], vtx[5].pos[gtl], vtx[6].pos[gtl], vtx[7].pos[gtl],
                                 true_centroid, pos[gtl], volume[gtl], iL, jL, kL);
@@ -530,9 +530,9 @@ public:
         } // end switch
         fvcd.volumes[id] = volume[gtl];
         fvcd.positions[id] = pos[gtl];
-        fvcd.lengths[id][0] = iL;
-        fvcd.lengths[id][1] = jL;
-        fvcd.lengths[id][2] = kL;
+        fvcd.lengths[id][0] = iLength;
+        fvcd.lengths[id][1] = jLength;
+        fvcd.lengths[id][2] = kLength;
         if (volume[gtl] <= 0.0) {
             debug {
                 msg ~= format("Invalid volume %g for cell %d in block %d at pos %s",
