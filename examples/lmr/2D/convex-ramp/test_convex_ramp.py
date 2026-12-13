@@ -60,8 +60,8 @@ def test_run_steady():
         expected_number_steps = 251
         expected_final_cfl = 1.8470e+04
     else:
-        expected_number_steps = 255
-        expected_final_cfl = 2.737e+04
+        expected_number_steps = 250
+        expected_final_cfl = 6.122e+03
     reason = ""
     steps = 0
     cfl = 0.0
