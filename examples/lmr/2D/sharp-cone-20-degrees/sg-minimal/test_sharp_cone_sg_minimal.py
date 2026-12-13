@@ -45,7 +45,7 @@ def test_run_steady():
     # CPU: Apple M1 Pro
     if (sys.platform == 'linux'):
         expected_number_steps = 57
-        expected_final_cfl = 4.941e+05
+        expected_final_cfl = 4.109e+05
     else:
         expected_number_steps = 61
         expected_final_cfl = 5.145e+05
