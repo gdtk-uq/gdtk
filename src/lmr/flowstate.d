@@ -448,6 +448,32 @@ public:
 
 version(complex_numbers) {
     @nogc
+    void copy_real_components_from(ref const(FlowState) other)
+    // Preserve the base state while retaining complex-step sensitivities.
+    {
+        gas.copy_real_components_from(other.gas);
+        vel.x.re = other.vel.x.re;
+        vel.y.re = other.vel.y.re;
+        vel.z.re = other.vel.z.re;
+        version(MHD) {
+            B.x.re = other.B.x.re;
+            B.y.re = other.B.y.re;
+            B.z.re = other.B.z.re;
+            psi.re = other.psi.re;
+            divB.re = other.divB.re;
+        }
+        version(turbulence) {
+            foreach (i; 0 .. turb.length) { turb[i].re = other.turb[i].re; }
+        }
+        mu_t.re = other.mu_t.re;
+        k_t.re = other.k_t.re;
+        S.re = other.S.re;
+        version(shock_fn_for_turb) {
+            ssf.re = other.ssf.re;
+        }
+    } // end copy_real_components_from()
+
+    @nogc
     void clear_imaginary_components()
     // When performing the complex-step Frechet derivative in the Newton-Krylov accelerator,
     // the flowstate values accumulate imaginary components, so we have to start with a clean slate, so to speak.

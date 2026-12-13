@@ -3729,7 +3729,12 @@ void evalComplexMatVecProd(double sigma, bool for_preconditioning, size_t curren
                 foreach (ivar; 0 .. nConserved) {
                     cell.U[1][ivar] += complex(0.0, sigma * blk.zed[startIdx+ivar].re);
                 }
+                // Preserve the real base state to prevent round-off introduced by
+                // decode_conserved() from causing inconsistent branch selection
+                // between Jacobian and Frechet derivative evaluations.
+                blk.fs_save.copy_values_from(*(cell.fs));
                 cell.decode_conserved(gtl, 1, blk.omegaz);
+                cell.fs.copy_real_components_from(*(blk.fs_save));
                 startIdx += nConserved;
             }
 

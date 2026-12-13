@@ -1580,6 +1580,12 @@ public:
             }
             pcell.U[ftl][j] += eps;
             pcell.decode_conserved(gtl, ftl, omegaz);
+            version(complex_numbers) {
+                // Preserve the real base state to prevent round-off introduced by
+                // decode_conserved() from causing inconsistent branch selection
+                // between Jacobian and Frechet derivative evaluations.
+                pcell.fs.copy_real_components_from(*fs_save);
+            }
 
             // evaluate perturbed residuals in local stencil
             evalRHS(gtl, ftl, pcell.cell_list, pcell.face_list, pcell);
@@ -1690,6 +1696,12 @@ public:
                         }
                         pcell.U[ftl][j] += eps;
                         pcell.decode_conserved(gtl, ftl, omegaz);
+                        version(complex_numbers) {
+                            // Preserve the real base state to prevent round-off introduced by
+                            // decode_conserved() from causing inconsistent branch selection
+                            // between Jacobian and Frechet derivative evaluations.
+                            pcell.fs.copy_real_components_from(*fs_save);
+                        }
 
                         // update ghost cell via boundary condition call
                         if (bc[bface.bc_id].preReconAction.length > 0) { bc[bface.bc_id].applyPreReconAction(0.0, 0, 0, bface); }
