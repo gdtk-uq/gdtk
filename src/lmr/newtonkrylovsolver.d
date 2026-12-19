@@ -3549,7 +3549,8 @@ void evalResidualWorker(int ftl)
     // [TODO] KD 2021-11-30 This is a temporary fix until a more formal solution has been decided upon.
     foreach (blk; parallel(localFluidBlocks,1)) {
         foreach(boundary; blk.bc) {
-            if (boundary.preSpatialDerivActionAtBndryFaces[0].desc == "CopyCellData") {
+            if (boundary.preSpatialDerivActionAtBndryFaces.length > 0 &&
+                boundary.preSpatialDerivActionAtBndryFaces[0].desc == "CopyCellData") {
                 boundary.preSpatialDerivActionAtBndryFaces[0].apply(SimState.time, gtl, ftl);
             }
         }

@@ -29,6 +29,7 @@ import util.json_helper : readJSONfile, getJSONbool;
 
 import lmr.commands.command;
 import lmr.globalconfig;
+import lmr.globaldata : localFluidBlocks;
 import lmr.lmrbuild;
 import lmr.lmrconfig;
 import lmr.newtonkrylovsolver : initNewtonKrylovSimulation, performNewtonKrylovUpdates;
@@ -340,6 +341,8 @@ int main(string[] args)
         MPI_Bcast(&snapshotStart, 1, MPI_INT, 0, MPI_COMM_WORLD);
     }
 
+    alias cfg = GlobalConfig;
+    shared bool anyBlockFail = false;
     final switch (solverMode) {
     case SolverMode.steady:
         if (verbosity > 0 && GlobalConfig.is_master_task) writeln("lmr run: Initialise Newton-Krylov simulation.");
@@ -350,6 +353,24 @@ int main(string[] args)
         useTaperedBlending = getJSONbool(jsonData, "use_tapered_blending", useTaperedBlending);
 
         initNewtonKrylovSimulation(snapshotStart, maxCPUs, threadsPerMPITask, maxWallClock, useTaperedBlending);
+
+        /*
+        // hard-coded replacement of nuhat field for warm-starting turb sims in opt loop
+        foreach (blk; localFluidBlocks) {
+            foreach (cell; blk.cells) {
+                cell.U[0][cfg.cqi.rhoturb] = 0.020842526854594;
+
+                cell.encode_conserved(0, 0, blk.omegaz);
+                // Even though the following call appears redundant at this point,
+                // fills in some gas properties such as Prandtl number that is
+                // needed for both the cfl_check and the BaldwinLomax turbulence model.
+                if (0 != cell.decode_conserved(0, 0, blk.omegaz)) {
+                    writefln("Block[%d] Bad cell decode_conserved while initialising flow.", blk.id);
+                    anyBlockFail = true;
+                }
+            }
+        }
+        */
 
         if (verbosity > 0 && GlobalConfig.is_master_task) writeln("lmr run: Perform Newton steps.");
         performNewtonKrylovUpdates(snapshotStart, startCFL, maxCPUs, threadsPerMPITask);
