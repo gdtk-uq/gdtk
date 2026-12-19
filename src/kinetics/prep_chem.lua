@@ -52,6 +52,10 @@ configHidden = { -- hidden from user
    tightTempCoupling = false,
    maxSubcycles = 10000,
    maxAttempts = 4,
+   -- The next two are used by the multi-temperature reactor only, and are
+   -- written to the output file only when they differ from these defaults.
+   dtIncreasePercent = 10.0, -- allowable growth in the substep size after a successful step
+   freezeCoeffsInStep = false, -- hold rate constants and relaxation times fixed within a substep
    __index = function (t, k) 
       return configHidden[k]
    end,
@@ -243,7 +247,14 @@ function buildVerboseLuaFile(fName)
    f:write(string.format("  odeStep = %s,\n", odeStepToStr(configHidden.odeStep)))
    f:write(string.format("  tightTempCoupling = %s,\n", tostring(configHidden.tightTempCoupling)))
    f:write(string.format("  maxSubcycles = %d,\n", configHidden.maxSubcycles))
-   f:write(string.format("  maxAttempts = %d\n", configHidden.maxAttempts))
+   f:write(string.format("  maxAttempts = %d", configHidden.maxAttempts))
+   if configHidden.dtIncreasePercent ~= 10.0 then
+      f:write(string.format(",\n  dtIncreasePercent = %.6e", configHidden.dtIncreasePercent))
+   end
+   if configHidden.freezeCoeffsInStep then
+      f:write(",\n  freezeCoeffsInStep = true")
+   end
+   f:write("\n")
    f:write("}\n")
    f:write("\n")
    f:write("reaction = {}\n")
