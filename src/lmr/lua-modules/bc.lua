@@ -1725,7 +1725,7 @@ function ExchangeBC_MappedCell:new(o)
                                            list_mapped_cells=o.list_mapped_cells,
                                            reorient_vector_quantities=o.reorient_vector_quantities,
                                            Rmatrix=o.Rmatrix} }
-   o.preSpatialDerivActionAtBndryFaces = { UpdateThermoTransCoeffs:new{thermoUpdate="global"} }
+   --o.preSpatialDerivActionAtBndryFaces = { UpdateThermoTransCoeffs:new{thermoUpdate="global"} }
    o.is_configured = true
    return o
 end
