@@ -53,7 +53,7 @@ public:
     	auto f = File(fname, "w");
         f.writefln("---");
         f.writefln("  version: \"%s\"", BLK_IO_VERSION);
-        f.writeln("  revision-id: ", buildCfg.revisionId);
+        f.writefln("  revision-id: \"%s\"", buildCfg.revisionId);
         f.writefln("  field-type: \"%s\"", fieldVarsTypeName(mCIO.FVT));
         f.writefln("  variables:");
         foreach (var; mCIO.variables) {
