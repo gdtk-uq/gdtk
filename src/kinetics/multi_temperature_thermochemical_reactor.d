@@ -108,6 +108,18 @@ public:
         if (!lua_isnil(L, -1)) mMaxAttempts = to!int(luaL_checkinteger(L, -1));
         lua_pop(L, 1);
 
+        // Allowable percentage increase in the substep size after a successful step.
+        lua_getfield(L, -1, "dtIncreasePercent");
+        if (!lua_isnil(L, -1)) mDtIncreasePercent = lua_tonumber(L, -1);
+        lua_pop(L, 1);
+
+        // Hold rate constants and relaxation times at their values from the start
+        // of each substep, rather than re-evaluating them at every RKF stage.
+        // The thermodynamic state (T, T_modes) is still updated at every stage.
+        lua_getfield(L, -1, "freezeCoeffsInStep");
+        if (!lua_isnil(L, -1)) mFreezeCoeffsInStep = lua_toboolean(L, -1) != 0;
+        lua_pop(L, 1);
+
         lua_pop(L, 1); // pops 'config'
         lua_close(L);
 
@@ -141,11 +153,6 @@ public:
         mGmodel.massf2conc(gs, mConc0);
         m_uTotal = mGmodel.internal_energy(gs);
 
-        // Evaluate temperature dependent rate parameters
-        mRmech.eval_rate_constants(mGmodel, gs);
-        mEES.evalRelaxationTimes(gs);
-
-
         // Sort out stepsize for possible subcycling.
         double t = 0.0;
         double h;
@@ -154,6 +161,8 @@ public:
             h = tInterval;
         }
         else if (dtSuggest <= 0.0) {
+            // The step-size estimate needs the rate constants at the initial state.
+            mRmech.eval_rate_constants(mGmodel, gs);
             h = mRmech.estimateStepSize(mConc0);
         }
         else {
@@ -169,8 +178,8 @@ public:
         //Final entry is energy change.
         m_y0[mNSpecies .. $] = gs.u_modes[];
         for ( ; cycle < mMaxSubcycles; ++cycle) {
-            mRmech.eval_rate_constants(mGmodel, gs);
-            mEES.evalRelaxationTimes(gs);
+            // Rate constants and relaxation times are evaluated at the start
+            // of each step attempt, in the first stage of step().
             /* Copy the last good timestep suggestion before moving on.
              * If we're near the end of the interval, we want
              * the penultimate step. In other words, we don't
@@ -215,7 +224,7 @@ public:
                      * the dtSuggest comes back lower, let's just set
                      * h as the original value for the successful step.
                      */
-                    double hMax = h*(1.0 + DT_INCREASE_PERCENT/100.0);
+                    double hMax = h*(1.0 + mDtIncreasePercent/100.0);
                     if (dtSuggest > h) {
                         /* It's possible that dtSuggest is less than h.
                          * When that occurs, we've made the decision to ignore
@@ -319,6 +328,8 @@ private:
     int mNModes;
     int mMaxSubcycles=10000;
     int mMaxAttempts=4;
+    double mDtIncreasePercent=DT_INCREASE_PERCENT;
+    bool mFreezeCoeffsInStep=false;
     double mTol=1e-3;
     number[] mConc0;
     number[] mConc;
@@ -342,13 +353,19 @@ private:
     number[] m_k6;
 
     @nogc
-    void evalRates(ref GasState gs, number[] y, ref number[] rates) {
+    void evalRates(ref GasState gs, number[] y, ref number[] rates, bool evalCoeffs) {
         mConc[] = y[0 .. mNSpecies];
-        mRmech.eval_rates(mConc, m_dCdt);
-        rates[0 .. mNSpecies] = m_dCdt[];
-
+        mGmodel.conc2massf(mConc, gs);
         gs.u_modes[] = y[mNSpecies .. $];
         gs.u = m_uTotal - sum(gs.u_modes);
+        mGmodel.update_thermo_from_rhou(gs);
+        if (evalCoeffs) {
+            mRmech.eval_rate_constants(mGmodel, gs);
+            mEES.evalRelaxationTimes(gs);
+        }
+
+        mRmech.eval_rates(mConc, m_dCdt);
+        rates[0 .. mNSpecies] = m_dCdt[];
         mEES.evalRates(gs, mRmech, m_duvedt);
         rates[mNSpecies .. $] = m_duvedt[];
     }
@@ -366,23 +383,30 @@ private:
         immutable double b51=37./378., b53=250./621., b54=125./594., b56=512./1771.,
             b41=2825./27648., b43=18575./48384., b44=13525./55296., b45=277./14336., b46=1.0/4.0;
 
-        // 1. Apply the formula to evaluate intermediate points
-        evalRates(gs, y0, m_k1);
-        foreach (i; 0 .. y0.length) m_yTmp[i] = y0[i] + h*a21*m_k1[i];
+        // 1. Apply the formula to evaluate intermediate points.
+        immutable bool evalCoeffs = !mFreezeCoeffsInStep;
+        try {
+            // Need to evaluate coeffs on first step always, so "true"
+            evalRates(gs, y0, m_k1, true);
+            foreach (i; 0 .. y0.length) m_yTmp[i] = y0[i] + h*a21*m_k1[i];
 
-        evalRates(gs, m_yTmp, m_k2);
-        foreach (i; 0 .. y0.length) m_yTmp[i] = y0[i] + h*(a31*m_k1[i] + a32*m_k2[i]);
+            evalRates(gs, m_yTmp, m_k2, evalCoeffs);
+            foreach (i; 0 .. y0.length) m_yTmp[i] = y0[i] + h*(a31*m_k1[i] + a32*m_k2[i]);
 
-        evalRates(gs, m_yTmp, m_k3);
-        foreach (i; 0 .. y0.length) m_yTmp[i] = y0[i] + h*(a41*m_k1[i] + a42*m_k2[i] + a43*m_k3[i]);
+            evalRates(gs, m_yTmp, m_k3, evalCoeffs);
+            foreach (i; 0 .. y0.length) m_yTmp[i] = y0[i] + h*(a41*m_k1[i] + a42*m_k2[i] + a43*m_k3[i]);
 
-        evalRates(gs, m_yTmp, m_k4);
-        foreach (i; 0 .. y0.length) m_yTmp[i] = y0[i] + h*(a51*m_k1[i] + a52*m_k2[i] + a53*m_k3[i] + a54*m_k4[i]);
+            evalRates(gs, m_yTmp, m_k4, evalCoeffs);
+            foreach (i; 0 .. y0.length) m_yTmp[i] = y0[i] + h*(a51*m_k1[i] + a52*m_k2[i] + a53*m_k3[i] + a54*m_k4[i]);
 
-        evalRates(gs, m_yTmp, m_k5);
-        foreach (i; 0 .. y0.length) m_yTmp[i] = y0[i] + h*(a61*m_k1[i] + a62*m_k2[i] + a63*m_k3[i] + a64*m_k4[i] + a65*m_k5[i]);
+            evalRates(gs, m_yTmp, m_k5, evalCoeffs);
+            foreach (i; 0 .. y0.length) m_yTmp[i] = y0[i] + h*(a61*m_k1[i] + a62*m_k2[i] + a63*m_k3[i] + a64*m_k4[i] + a65*m_k5[i]);
 
-        evalRates(gs, m_yTmp, m_k6);
+            evalRates(gs, m_yTmp, m_k6, evalCoeffs);
+        } catch (GasModelException err) {
+            hSuggest = h/DT_REDUCTION_FACTOR;
+            return ResultOfStep.failure;
+        }
 
         // 2. Compute new value and error esimate
         foreach (i; 0 .. y0.length) yOut[i] = y0[i] + h*(b51*m_k1[i] + b53*m_k3[i] + b54*m_k4[i] + b56*m_k6[i]);
