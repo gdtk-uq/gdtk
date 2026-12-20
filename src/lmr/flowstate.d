@@ -245,8 +245,12 @@ public:
     }
 
     @nogc
-    void copy_average_values_from(in FlowState fs0, in FlowState fs1, double w0=0.5)
+    void copy_average_values_from(ref const(FlowState) fs0, ref const(FlowState) fs1, double w0=0.5)
     // Avoids memory allocation, it's all in place.
+    // The FlowStates are passed by reference: with "in" they were copied
+    // by value on every call, which was a large part of the cost.
+    // Each field is averaged from the same field of fs0 and fs1, so this
+    // is safe even when this FlowState is also fs0 or fs1.
     {
         double w1 = 1.0 - w0;
         gas.copy_average_values_from(fs0.gas, fs1.gas, w0);
