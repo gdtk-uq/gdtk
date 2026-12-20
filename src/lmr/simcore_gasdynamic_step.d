@@ -158,6 +158,20 @@ void determine_time_step_size()
     } // end if do_cfl_check_now
 } // end determine_time_step_size()
 
+@nogc
+bool do_face_averages_now(FluidBlock blk, bool do_shock_detection)
+{
+    if (blk.grid_type == Grid_t.unstructured_grid) { return true; }
+    version(shock_fn_for_turb) {
+        if (do_shock_detection) { return true; }
+    }
+    // The legacy flux routine reads the face S value before setting the face, to suppress
+    // reconstruction at shocks. configCheckPoint1() turns the detector on for that option,
+    // which then sets S on every face first; keep the averages if that ever changes.
+    if (blk.myConfig.suppress_reconstruction_at_shocks && !GlobalConfig.do_shock_detect) { return true; }
+    return false;
+}
+
 
 void sts_gasdynamic_explicit_increment_with_fixed_grid()
 {
@@ -325,7 +339,9 @@ void sts_gasdynamic_explicit_increment_with_fixed_grid()
 	}
     }
     foreach (blk; parallel(localFluidBlocksBySize,1)) {
-        if (blk.active) { blk.set_face_flowstates_to_averages_from_cells(); }
+        if (blk.active && do_face_averages_now(blk, GlobalConfig.do_shock_detect)) {
+            blk.set_face_flowstates_to_averages_from_cells();
+        }
     }
     // And we'll do a first pass on solid domain bc's too in case we need up-to-date info.
     foreach (sblk; parallel(localSolidBlocks, 1)) {
@@ -583,7 +599,9 @@ void sts_gasdynamic_explicit_increment_with_fixed_grid()
 	    }
 	}
         foreach (blk; parallel(localFluidBlocksBySize,1)) {
-            if (blk.active) { blk.set_face_flowstates_to_averages_from_cells(); }
+            if (blk.active && do_face_averages_now(blk, GlobalConfig.do_shock_detect)) {
+                blk.set_face_flowstates_to_averages_from_cells();
+            }
         }
 	// And we'll do a first pass on solid domain bc's too in case we need up-to-date info.
 	foreach (sblk; parallel(localSolidBlocks, 1)) {
@@ -957,15 +975,19 @@ void gasdynamic_explicit_increment_with_fixed_grid()
                     if (blk.active) { blk.applyPreReconAction(SimState.time, gtl, ftl); }
                 }
             }
+            // See do_face_averages_now() for when the face averages are used.
+            immutable bool do_shock_detection = GlobalConfig.do_shock_detect && (stage == 1) &&
+                (!GlobalConfig.frozen_shock_detector ||
+                 (GlobalConfig.shock_detector_freeze_step > SimState.step));
             foreach (blk; parallel(localFluidBlocksBySize,1)) {
-                if (blk.active) { blk.set_face_flowstates_to_averages_from_cells(); }
+                if (blk.active && do_face_averages_now(blk, do_shock_detection)) {
+                    blk.set_face_flowstates_to_averages_from_cells();
+                }
             }
             // Phase 04 MPI
             // We've put this detector step here because it needs the ghost-cell data
             // to be current, as it should be just after a call to apply_convective_bc().
-            if ((GlobalConfig.do_shock_detect) && (stage == 1) &&
-                ((!GlobalConfig.frozen_shock_detector) ||
-                 (GlobalConfig.shock_detector_freeze_step > SimState.step))) {
+            if (do_shock_detection) {
                 detect_shocks(gtl, ftl);
             }
             // Phase 05a LOCAL
@@ -1523,7 +1545,9 @@ void gasdynamic_explicit_increment_with_moving_grid()
                 }
             }
             foreach (blk; parallel(localFluidBlocksBySize,1)) {
-                if (blk.active) { blk.set_face_flowstates_to_averages_from_cells(); }
+                if (blk.active && do_face_averages_now(blk, GlobalConfig.do_shock_detect)) {
+                    blk.set_face_flowstates_to_averages_from_cells();
+                }
             }
             // And we'll do a first pass on solid domain bc's too in case we need up-to-date info.
             foreach (sblk; localSolidBlocks) {
@@ -2728,6 +2752,9 @@ void gasdynamic_implicit_increment_with_moving_grid()
                     if (blk.active) { blk.applyPreReconAction(SimState.time, gtl0, ftl0); }
                 }
             }
+            // Every block needs these averages here, unlike in the explicit updates (see
+            // do_face_averages_now()): evalRU() recomputes the faces of one cell at a time, and the
+            // viscous gradient clouds also read the flow states of neighbouring faces.
             foreach (blk; parallel(localFluidBlocksBySize,1)) {
                 if (blk.active) { blk.set_face_flowstates_to_averages_from_cells(); }
             }
