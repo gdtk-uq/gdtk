@@ -8,6 +8,14 @@ test:
 quick-test:
 	PYTHONDONTWRITEBYTECODE=1 $(PYTEST) -v -m short
 
+# Spread the tests over NWORKERS (needs pytest-xdist), one file per worker,
+# then run the MPI tests one at a time.
+NWORKERS ?= 4
+
+parallel-test:
+	PYTHONDONTWRITEBYTECODE=1 $(PYTEST) -v -n $(NWORKERS) --dist loadfile -m "not mpi"
+	PYTHONDONTWRITEBYTECODE=1 $(PYTEST) -v -m mpi
+
 examples-listing.adoc: elc.adoc
 	asciidoctor-reducer $< | awk -f insert-imagesdir.awk > $@
 

@@ -31,6 +31,8 @@ else:
                "Viscous y-Force": 0.2528709172772733,
                "Pitching Moment": -4.584223054459798,}
     
+pytestmark = pytest.mark.mpi
+
 # This is used to change to local directory so that subprocess runs nicely.
 @pytest.fixture(autouse=True)
 def change_test_dir(request, monkeypatch):
