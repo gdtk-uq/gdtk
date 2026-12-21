@@ -12,6 +12,8 @@ sys.path.append(__file__.replace('test_capsule.py', '.'))
 from extract_shock_standoff import *
 
 
+pytestmark = pytest.mark.mpi
+
 # This is used to change to local directory so that subprocess runs nicely.
 @pytest.fixture(autouse=True)
 def change_test_dir(request, monkeypatch):

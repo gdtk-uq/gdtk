@@ -21,6 +21,8 @@ params = [
     {'niv':128, 'njv':108, 'a':1.25e-6}, # 6 This one went bad
 ]
 
+pytestmark = pytest.mark.mpi
+
 # This is used to change to local directory so that subprocess runs nicely.
 @pytest.fixture(autouse=True)
 def change_test_dir(request, monkeypatch):

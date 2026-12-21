@@ -34,6 +34,8 @@ def rms_difference(sol, ref, key):
     rms = sqrt(sum(i*i for i in diff)/len(diff))
     return rms
     
+pytestmark = pytest.mark.mpi
+
 # This is used to change to local directory so that subprocess runs nicely.
 @pytest.fixture(autouse=True)
 def change_test_dir(request, monkeypatch):

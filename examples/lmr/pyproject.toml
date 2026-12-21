@@ -4,7 +4,8 @@
 [tool.pytest.ini_options]
 addopts = "--import-mode=importlib"
 markers = [
-    "short: marks tests for inclusion in a short run"
+    "short: marks tests for inclusion in a short run",
+    "mpi: marks test files that start several MPI ranks; run these one at a time"
 ]
 # 2025-02-24, RJG
 # Disable busemann test while ldc version is being sorted
