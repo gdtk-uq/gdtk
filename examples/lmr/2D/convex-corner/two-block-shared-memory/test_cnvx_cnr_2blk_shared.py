@@ -1,7 +1,5 @@
 # Author: Rowan J. Gollan
 # Date: 2023-05-31
-#
-# Integration test for convex corner case on single block.
 
 import pytest
 import subprocess
@@ -47,7 +45,7 @@ def test_prep():
 
 
 def test_run():
-    cmd = "lmr run --max-cpus=1"
+    cmd = "lmr run --max-cpus=2"
     proc = subprocess.run(cmd.split(), capture_output=True, text=True)
     assert proc.returncode == 0, "Failed during: " + cmd
     expected_output(proc)

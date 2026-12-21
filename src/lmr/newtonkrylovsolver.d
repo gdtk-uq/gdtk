@@ -294,7 +294,7 @@ struct NKGlobalConfig {
         stepsBetweenCommandsUpdate = getJSONint(jsonData, "steps_between_commands_update", stepsBetweenCommandsUpdate);
     }
 }
-NKGlobalConfig nkCfg;
+__gshared NKGlobalConfig nkCfg;
 
 struct NKPhaseConfig {
     bool useResidualSmoothing = false;
@@ -367,8 +367,8 @@ struct NKPhaseConfig {
     }
 }
 
-NKPhaseConfig[] nkPhases;
-NKPhaseConfig activePhase;
+__gshared NKPhaseConfig[] nkPhases;
+__gshared NKPhaseConfig activePhase;
 
 /*---------------------------------------------------------------------
  * Classes to handle CFL selection
@@ -528,7 +528,7 @@ immutable double minScaleFactor = 1.0;
 immutable string refResidFname = "config/reference-residuals.saved";
 
 ConservedQuantities referenceResiduals, currentResiduals;
-ScaleFactors rowScale, invColScale;
+__gshared ScaleFactors rowScale, invColScale;
 double referenceGlobalResidual, globalResidual, prevGlobalResidual;
 bool residualsUpToDate = false;
 bool referenceResidualsAreSet = false;
@@ -728,11 +728,7 @@ void initNewtonKrylovSimulation(int snapshotStart, int maxCPUs, int threadsPerMP
 
     initLocalBlocks();
 
-    /* RJG, 2024-03-05
-     * The shared memory model is not playing nicely with how the Newton-Krylov module
-     * is set up. For the present, we limit the threads to 1.
-     */
-    initThreadPool(1, 1);
+    initThreadPool(maxCPUs, threadsPerMPITask);
 
     initFluidBlocksBasic(cfgData);
     initFluidBlocksMemoryAllocation();
@@ -1808,13 +1804,12 @@ void computeMaxResiduals(ref ConservedQuantities residuals)
  */
 double setDtInCells(double cfl, bool useLocalTimestep)
 {
-    double signal;
     double dt;
     bool inviscidCFLOnly = nkCfg.inviscidCFLOnly;
-    bool firstCell;
     foreach (blk; parallel(localFluidBlocks,1)) {
         bool gridFlag = blk.grid_type == Grid_t.structured_grid;
-        firstCell = true;
+        double signal;
+        bool firstCell = true;
         foreach (i, cell; blk.cells) {
             if (inviscidCFLOnly) {
                 // calculate the signal using the maximum inviscid wave speed
@@ -2716,7 +2711,7 @@ void formInvertedResidualSmoothingMatrix(FluidBlock blk, bool invertBlockDiag=tr
 {
     // The residual smoothing matrix (D) is constructed using the block-diagonal
     // components of the preconditioner matrix, which represent element-local Jacobians
-    const size_t nConserved = GlobalConfig.cqi.n;
+    const size_t nConserved = blk.myConfig.cqi.n;
     auto aa = blk.flowJacobian.local.aa;
     auto ja = blk.flowJacobian.local.ja;
     auto ia = blk.flowJacobian.local.ia;
@@ -3517,8 +3512,14 @@ void evalResidualWorker(int ftl)
     // shock-detector values are immediately copied to ghost cells.
     if (ftl == 0 && GlobalConfig.do_shock_detect && !GlobalConfig.frozen_shock_detector) { detect_shocks(0, ftl); }
 
-    foreach (blk; localFluidBlocks) {
-        blk.applyPreReconAction(SimState.time, gtl, ftl);
+    if (GlobalConfig.apply_bcs_in_parallel) {
+        foreach (blk; parallel(localFluidBlocks,1)) {
+            blk.applyPreReconAction(SimState.time, gtl, ftl);
+        }
+    } else {
+        foreach (blk; localFluidBlocks) {
+            blk.applyPreReconAction(SimState.time, gtl, ftl);
+        }
     }
 
     if (GlobalConfig.grid_motion == GridMotion.shock_fitting) {
@@ -3584,16 +3585,29 @@ void evalResidualWorker(int ftl)
         blk.convective_flux_phase2(allow_high_order_interpolation, gtl);
     }
 
-    foreach (blk; localFluidBlocks) {
-        blk.applyPostConvFluxAction(SimState.time, gtl, ftl);
+    if (GlobalConfig.apply_bcs_in_parallel) {
+        foreach (blk; parallel(localFluidBlocks,1)) {
+            blk.applyPostConvFluxAction(SimState.time, gtl, ftl);
+        }
+    } else {
+        foreach (blk; localFluidBlocks) {
+            blk.applyPostConvFluxAction(SimState.time, gtl, ftl);
+        }
     }
     routineWallTimeTicks[WallTimeIndex.inviscidFlux] += elapsedTicks(inviscidFluxWallTimeStart);
 
     if (GlobalConfig.viscous) {
         auto viscousFluxWallTimeStart = MonoTime.currTime().ticks;
-        foreach (blk; localFluidBlocks) {
-            blk.applyPreSpatialDerivActionAtBndryFaces(SimState.time, gtl, ftl);
-            blk.applyPreSpatialDerivActionAtBndryCells(SimState.time, gtl, ftl);
+        if (GlobalConfig.apply_bcs_in_parallel) {
+            foreach (blk; parallel(localFluidBlocks,1)) {
+                blk.applyPreSpatialDerivActionAtBndryFaces(SimState.time, gtl, ftl);
+                blk.applyPreSpatialDerivActionAtBndryCells(SimState.time, gtl, ftl);
+            }
+        } else {
+            foreach (blk; localFluidBlocks) {
+                blk.applyPreSpatialDerivActionAtBndryFaces(SimState.time, gtl, ftl);
+                blk.applyPreSpatialDerivActionAtBndryCells(SimState.time, gtl, ftl);
+            }
         }
         foreach (blk; parallel(localFluidBlocks,1)) {
             blk.flow_property_spatial_derivatives(gtl);
@@ -3626,8 +3640,14 @@ void evalResidualWorker(int ftl)
             blk.average_turbulent_transprops_to_faces();
             blk.viscous_flux();
         }
-        foreach (blk; localFluidBlocks) {
-            blk.applyPostDiffFluxAction(SimState.time, gtl, ftl);
+        if (GlobalConfig.apply_bcs_in_parallel) {
+            foreach (blk; parallel(localFluidBlocks,1)) {
+                blk.applyPostDiffFluxAction(SimState.time, gtl, ftl);
+            }
+        } else {
+            foreach (blk; localFluidBlocks) {
+                blk.applyPostDiffFluxAction(SimState.time, gtl, ftl);
+            }
         }
         routineWallTimeTicks[WallTimeIndex.viscousFlux] += elapsedTicks(viscousFluxWallTimeStart);
     }
