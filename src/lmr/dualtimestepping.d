@@ -158,7 +158,7 @@ private:
     double dof = 0; // degrees of freedom from Howard (2010) eqn 2.113
 }
 
-DualTimeStepController dtsController;
+__gshared DualTimeStepController dtsController;
 
 void initDualTimeNewtonKrylovSimulation(int snapshotStart, int maxCPUs, int threadsPerMPITask, string maxWallClock)
 {
@@ -192,11 +192,7 @@ void initDualTimeNewtonKrylovSimulation(int snapshotStart, int maxCPUs, int thre
 
     initLocalBlocks();
 
-    /* RJG, 2024-03-05
-     * The shared memory model is not playing nicely with how the Newton-Krylov module
-     * is set up. For the present, we limit the threads to 1.
-     */
-    initThreadPool(1, 1);
+    initThreadPool(maxCPUs, threadsPerMPITask);
 
     initFluidBlocksBasic(cfgData);
     initFluidBlocksMemoryAllocation();
@@ -992,7 +988,7 @@ double computeDoFs() {
     size_t nConserved = GlobalConfig.cqi.n;
     double dof = 0.0;
     foreach (blk; localFluidBlocks) {
-        dof = blk.cells.length * nConserved;
+        dof += blk.cells.length * nConserved;
     }
     version(mpi_parallel) {
         MPI_Allreduce(MPI_IN_PLACE, &(dof), 1, MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);

@@ -45,13 +45,15 @@ patch = makePatch{north=Line:new{p0=c, p1=d},
                   south=Line:new{p0=a, p1=b},
                   west=Line:new{p0=a, p1=c}}
 
--- define grid of cells
-sgrid = StructuredGrid:new{psurface=patch, niv=nx0+1, njv=ny0+1}
-grid = registerFluidGrid{
-   grid=UnstructuredGrid:new{sgrid=sgrid},
+-- define grid of cells: nib x njb structured blocks (default 1 x 1),
+-- converted to unstructured blocks by "lmr structured2unstructured"
+nib = nib or 1
+njb = njb or 1
+registerFluidGridArray{
+   grid=StructuredGrid:new{psurface=patch, niv=nx0+1, njv=ny0+1},
+   nib=nib, njb=njb,
    fsTag="initial",
-   bcTags={[Face.north]="udf_north", [Face.east]="udf_east", [Face.south]="udf_south", [Face.west]="udf_west"}
-
+   bcTags={north="udf_north", east="udf_east", south="udf_south", west="udf_west"}
 }
 
 
@@ -80,10 +82,12 @@ bcs = {
       preSpatialDerivActionAtBndryFaces = { UserDefinedInterface:new{fileName='udf-bc.lua'},
                                             UpdateThermoTransCoeffs:new()
       }
-   }
+   },
+   mapped_cells = ExchangeBC_MappedCell:new{cell_mapping_from_file=true, symmetric_mapping=true}
 }
 
 makeFluidBlocks(bcs, flowStates)
+mpiDistributeBlocks{ntasks=tonumber(os.getenv("LMR_MPI_TASKS") or nib*njb)}
 
 -- ==========================================================
 -- Solver settings
