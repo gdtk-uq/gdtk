@@ -8,6 +8,7 @@ COMMANDS := prep-gas \
 	probe-flow \
 	slice-flow \
 	extract-line \
+	extract-streamline \
 	compute-norms
 	
 

@@ -7,6 +7,7 @@ import lmr.commands.computenorms;
 import lmr.commands.customscript;
 import lmr.commands.deformgrid;
 import lmr.commands.extractline;
+import lmr.commands.extractstreamline;
 import lmr.commands.gradient2vtk;
 import lmr.commands.limiter2vtk;
 import lmr.commands.listspecies;
@@ -69,6 +70,7 @@ Show help for a given Eilmer command or topic.
     commands["custom-script"] = customScriptCmd;
     commands["deform-grid"] = deformGridCmd;
     commands["extract-line"] = extractLineCmd;
+    commands["extract-streamline"] = extractStreamlineCmd;
     commands["gradient2vtk"] = gradient2vtkCmd;
     commands["limiter2vtk"] = limiter2vtkCmd;
     commands["loads2vtk"] = loads2vtkCmd;
@@ -264,19 +266,20 @@ lmr help <command>   ==> prints help for <command>
 == Commonly used commands ==
 
 at preparation stage
-   prep-gas        build the gas model file for simulation
- [ prep-chem       build a chemistry file for simulation ]    
-   prep-grids      build grids for simulation
-   prep-sim        build initial flow field for simulation
+   prep-gas            build the gas model file for simulation
+ [ prep-chem           build a chemistry file for simulation ]    
+   prep-grids          build grids for simulation
+   prep-sim            build initial flow field for simulation
 
 at simulation stage
-   run             run flow solver
+   run                 run flow solver
 
 at post-processing stage
-   snapshot2vtk    convert a snapshot to VTK format for visualisation
-   probe-flow      reports the flow-field data at specified location(s)
-   slice-flow      reports the flow-field data along slices, in index directions
-   extract-line    reports the flow-field data along lines in 3D space
+   snapshot2vtk        convert a snapshot to VTK format for visualisation
+   probe-flow          reports the flow-field data at specified location(s)
+   slice-flow          reports the flow-field data along slices, in index directions
+   extract-line        reports the flow-field data along lines in 3D space
+   extract-streamline  reports the flow-field data along streamlines
 
 == Notes ==
 --number-type option, if used, must appear before "run" command.
