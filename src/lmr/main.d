@@ -2,6 +2,7 @@ import std.algorithm;
 import std.getopt;
 import std.stdio;
 
+import lmr.commands.cmdhelper : SnapshotNotAvailableException;
 import lmr.commands.command;
 import lmr.commands.computenorms;
 import lmr.commands.customscript;
@@ -177,7 +178,12 @@ int main(string[] args)
     }
 
     if (cmd in commands) {
-        return (*commands[cmd].main)(args);
+        try {
+            return (*commands[cmd].main)(args);
+        } catch (SnapshotNotAvailableException e) {
+            stderr.writefln("lmr %s: %s", cmd, e.msg);
+            return 1;
+        }
     }
     // If we've made it here, then we've chosen a bad command.
     writefln("lmr: '%s' is not an lmr command. See 'lmr help'.", cmd);

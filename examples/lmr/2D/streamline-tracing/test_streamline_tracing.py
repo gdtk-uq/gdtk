@@ -107,6 +107,13 @@ def test_output_format():
         assert abs(start[0]['pos.x'] - x) < 1.0e-6 and abs(start[0]['pos.y'] - y) < 1.0e-6, \
             "Failed to see correct start point."
 
+def test_missing_snapshot():
+    cmd = "lmr extract-streamline --start-points=0.5,0.01 --snapshot=99"
+    proc = subprocess.run(cmd.split(), capture_output=True, text=True)
+    assert proc.returncode == 1, "Failed to signal an error for a missing snapshot."
+    assert "Requested snapshot not available: 99." in proc.stderr, "Failed to report the missing snapshot."
+    assert len(proc.stderr.strip().split("\n")) == 1, "Failed to limit the report to one line."
+
 def test_cleanup_vortex():
     cmd = "rm -r ./lmrsim"
     proc = subprocess.run(cmd.split())

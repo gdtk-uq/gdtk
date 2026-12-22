@@ -47,11 +47,49 @@ string[] determineAvailableSnapshots(string dir="")
 }
 
 /**
+ * Signals that the user has asked for a snapshot that we do not have.
+ *
+ * This is caught at the top level, in main.d, so that the user sees just the message.
+ */
+class SnapshotNotAvailableException : Exception {
+    this(string message, string file=__FILE__, size_t line=__LINE__)
+    {
+        super(message, file, line);
+    }
+}
+
+/**
+ * Check that there are some snapshots and that all of the requested snapshots are among them.
+ *
+ * Throws a SnapshotNotAvailableException if that is not so.
+ */
+void checkSnapshotsAreAvailable(string[] availSnapshots, int[] snapshots)
+{
+    if (availSnapshots.empty) {
+        throw new SnapshotNotAvailableException(format("No snapshots found in %s.", lmrCfg.snapshotDir));
+    }
+    int[] missing;
+    foreach (i; snapshots) {
+        if (!canFind(availSnapshots, format(lmrCfg.snapshotIdxFmt, i))) missing ~= i;
+    }
+    if (!missing.empty) {
+        auto avail = availSnapshots.map!(a => to!int(a)).array;
+        bool hasGaps = (avail[$-1] - avail[0] + 1 != avail.length);
+        string availStr = (hasGaps) ? format("%(%d, %)", avail) : format("%d to %d", avail[0], avail[$-1]);
+        throw new SnapshotNotAvailableException(
+            format("Requested snapshot%s not available: %(%d, %). Available snapshots: %s.",
+                   (missing.length > 1) ? "s" : "", missing, availStr));
+    }
+}
+
+/**
  * Determine which snapshots to process.
  *
  * The first parameter gives a list of available snapshots.
  * The remaining parameters would typically be picked up by the command line parser.
  * If the parameters indicate no selection, then default to selecting the FINAL snapshot.
+ *
+ * Throws a SnapshotNotAvailableException if a requested snapshot does not exist.
  *
  * Author: Rowan J. Gollan
  * Date: 2023-07-14
@@ -60,6 +98,7 @@ string[] determineAvailableSnapshots(string dir="")
 string[] determineSnapshotsToProcess(string[] availSnapshots, int[] snapshots,
     bool allSnapshots, bool finalSnapshot)
 {
+    checkSnapshotsAreAvailable(availSnapshots, allSnapshots ? [] : snapshots);
     string[] snaps;
     if (allSnapshots) {
         snaps.length = availSnapshots.length;
