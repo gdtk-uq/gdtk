@@ -7,6 +7,7 @@ import lmr.commands.command;
 import lmr.commands.computenorms;
 import lmr.commands.customscript;
 import lmr.commands.deformgrid;
+import lmr.commands.distributeblocks;
 import lmr.commands.extractline;
 import lmr.commands.extractstreamline;
 import lmr.commands.gradient2vtk;
@@ -70,10 +71,12 @@ Show help for a given Eilmer command or topic.
     commands["compute-norms"] = compNormsCmd;
     commands["custom-script"] = customScriptCmd;
     commands["deform-grid"] = deformGridCmd;
+    commands["distribute-blocks"] = distributeBlocksCmd;
     commands["extract-line"] = extractLineCmd;
     commands["extract-streamline"] = extractStreamlineCmd;
     commands["gradient2vtk"] = gradient2vtkCmd;
     commands["limiter2vtk"] = limiter2vtkCmd;
+    commands["load-balance"] = loadBalanceCmd;
     commands["loads2vtk"] = loads2vtkCmd;
     commands["list-species"] = listSpeciesCmd;
     // alias for list-species, provided for consistency with prep-gas tool
@@ -276,6 +279,7 @@ at preparation stage
  [ prep-chem           build a chemistry file for simulation ]    
    prep-grids          build grids for simulation
    prep-sim            build initial flow field for simulation
+   distribute-blocks   distribute blocks to MPI tasks, after prep-sim
 
 at simulation stage
    run                 run flow solver

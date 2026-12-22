@@ -56,6 +56,18 @@ include::commands/prep-grid.txt[]
 ----
 include::commands/prep-sim.txt[]
 ----
+=== `distribute-blocks`
+Use `distribute-blocks` to change how the blocks of a prepared simulation are shared among MPI tasks, without repeating `prep-sim`.
+For example, on a shared cluster you can adjust the simulation to suit the number of ranks available.
+The number of tasks must match the number given to `mpirun -np`.
+Any `preassign` setting in the job script is not remembered, so repeat it on the command line if it is still needed.
+Running `prep-sim` again rewrites the map, so repeat `distribute-blocks` after it.
+By default, the blocks are shared out round-robin, as for `mpiDistributeBlocks`.
+The `load-balance` command is the same, but always uses the load-balance distribution, so it has no `--dist` option.
+
+----
+include::commands/distribute-blocks.txt[]
+----
 
 == Run-time
 Now that the initial flow and grid files exist, it is time to run the main
