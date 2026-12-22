@@ -34,6 +34,8 @@
    `    -i <input> -o <output>`],[prepare reaction scheme],
   [`lmr prep-grid [-j <file>]`], [prepare a grid (default: `job.lua`)],
   [`lmr prep-sim  [-j <file>]`], [prepare a simulation (default: `job.lua`)],
+  [`lmr distribute-blocks -n <ntasks>`], [assign MPI tasks round-robin],
+  [`lmr load-balance -n <ntasks>`], [assign MPI tasks to balance load],
 )
 
 #table(

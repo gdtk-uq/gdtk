@@ -3,6 +3,7 @@ COMMANDS := prep-gas \
 	prep-energy-exchange \
 	prep-grid \
 	prep-sim \
+	distribute-blocks \
 	run \
 	snapshot2vtk \
 	probe-flow \
