@@ -139,6 +139,7 @@ int main_(string[] args)
     //
     initConfiguration(); // To read in GlobalConfig
     auto availSnapshots = determineAvailableSnapshots();
+    checkSnapshotsAreAvailable(availSnapshots, (snapshot >= 0 && !finalSnapshot) ? [snapshot] : []);
     // Set to final snapshot if given no other options
     auto snap = to!int(availSnapshots[$-1]);
     // Test if a specific snapshot is given
