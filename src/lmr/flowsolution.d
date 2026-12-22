@@ -40,6 +40,7 @@ import geom.luawrap;
 import geom.misc.kdtree;
 import geom;
 import nm.number;
+import nm.rsla;
 import ntypes.complex;
 import util.json_helper;
 import util.lua;
@@ -53,6 +54,21 @@ import lmr.luawrap.luaflowsolution;
 import lmr.luawrap.luaflowstate;
 import lmr.vtk_writer;
 
+
+struct StreamlinePoint {
+    Vector3 pos;  // position on the streamline (where it entered this cell)
+    double s;     // signed arc length from the seed point
+    size_t ib;    // block index of the cell
+    size_t idx;   // cell index within that block
+}
+
+struct LinearVelocityData {
+    bool done = false;
+    double[3][3] grad = 0.0; // grad[component][direction] = d(vel.component)/d(direction)
+    double[3] vmin = 0.0;    // limits for the reconstructed velocity components
+    double[3] vmax = 0.0;
+    bool oneSided = false;   // neighbour stencil lies mostly to one side (boundary cell)
+}
 
 class FlowSolution {
     // The collection of flow blocks and grid blocks that define the flow
@@ -281,6 +297,161 @@ public:
         return nearest;
     } // end find_nearest_cell_centre()
 
+    bool locate_point(ref const(Vector3) p, ref size_t ib, ref size_t idx, bool haveHint=true)
+    // Find the cell enclosing point p using a geometric inside-cell test.
+    // On input, (ib, idx) is a hint: that cell, then the cells around it, then the rest
+    // of that block, are checked before the other blocks.
+    // On success, (ib, idx) are updated and true is returned.
+    //
+    // The binned search in the grid object looks only in the bins near the point, so it can
+    // miss a large or stretched cell whose centre is further away. When it finds nothing,
+    // we check every cell in the block before deciding that the point is not there.
+    //
+    // Note that we deliberately do not use the kdtree here because it always
+    // returns the nearest cell, even for points well outside the domain.
+    {
+        if (haveHint) {
+            auto g = gridBlocks[ib];
+            if (g.point_is_inside_cell(p, idx)) return true;
+            foreach (c; cells_sharing_vertices(ib, idx)) {
+                if (g.point_is_inside_cell(p, c)) { idx = c; return true; }
+            }
+            bool found = false;
+            size_t indx = 0;
+            g.find_enclosing_cell(p, indx, found);
+            if (!found && inside_bounding_box(p, g.bb0, g.bb1, g.dimensions)) {
+                g.find_enclosing_cell_slow(p, indx, found);
+            }
+            if (found) { idx = indx; return true; }
+        }
+        // Try the quick search in all of the other blocks before any full search.
+        foreach (jb; 0 .. nBlocks) {
+            if (haveHint && jb == ib) continue;
+            bool found = false;
+            size_t indx = 0;
+            gridBlocks[jb].find_enclosing_cell(p, indx, found);
+            if (found) { ib = jb; idx = indx; return true; }
+        }
+        foreach (jb; 0 .. nBlocks) {
+            if (haveHint && jb == ib) continue;
+            auto g = gridBlocks[jb];
+            if (!inside_bounding_box(p, g.bb0, g.bb1, g.dimensions)) continue;
+            bool found = false;
+            size_t indx = 0;
+            g.find_enclosing_cell_slow(p, indx, found);
+            if (found) { ib = jb; idx = indx; return true; }
+        }
+        return false;
+    } // end locate_point()
+
+    StreamlinePoint[] trace_streamline(Vector3 p0, int direction, out string stopReason,
+                                       double stepFraction=0.25, size_t maxSteps=1_000_000,
+                                       bool linearVelocity=true, size_t maxCells=10_000)
+    // Trace a streamline from p0, downstream (direction=+1) or upstream (direction=-1).
+    //
+    // Returns one entry per cell visited: first the seed point (s=0), then the point
+    // at which the streamline entered each new cell. The arc length s is negative upstream.
+    // The array is empty if p0 is outside the flow domain.
+    // On return, stopReason says why the trace ended.
+    //
+    // We integrate dx/ds = v/|v| in arc length with a midpoint (RK2) step.
+    // The base step is stepFraction * (smallest vertex spacing of the current cell).
+    // The step doubles while the streamline stays in one cell, to cross large cells quickly.
+    // An enlarged step that would leave the cell is halved and retried, so that we always
+    // enter a new cell with the base step and do not jump over small neighbouring cells.
+    {
+        assert(direction == 1 || direction == -1, "direction must be +1 or -1");
+        StreamlinePoint[] points;
+        size_t ib = 0, idx = 0;
+        if (!locate_point(p0, ib, idx, false)) {
+            stopReason = "start point is not inside the flow domain";
+            return points;
+        }
+        immutable bool threeD = canFind(flowBlocks[0].variableNames, "vel.z");
+        if (!threeD) p0.z = 0.0;
+        //
+        // Unit vector in the direction of travel; returns false if the flow is (nearly) stagnant.
+        bool travelDirection(size_t jb, size_t j, ref const(Vector3) at, out Vector3 t)
+        {
+            t = velocity_at(jb, j, at, linearVelocity);
+            if (geom.abs(t).re < 1.0e-10) return false;
+            t.normalize();
+            t *= to!double(direction);
+            return true;
+        }
+        //
+        Vector3 p = p0;
+        double s = 0.0;
+        points ~= StreamlinePoint(p, s, ib, idx);
+        double h0 = stepFraction * min_vertex_spacing(ib, idx);
+        double h = h0;
+        if (h0 <= 0.0) {
+            stopReason = "start point is in a cell of zero size";
+            return points;
+        }
+        size_t nBounces = 0;
+        foreach (step; 0 .. maxSteps) {
+            Vector3 t1;
+            if (!travelDirection(ib, idx, p, t1)) {
+                stopReason = "velocity magnitude is (nearly) zero";
+                return points;
+            }
+            // Midpoint velocity; fall back to the current cell's velocity
+            // if the midpoint is outside the domain or in a stagnant cell.
+            Vector3 t2 = t1;
+            Vector3 pMid = p + t1*(0.5*h);
+            size_t mb = ib, mi = idx;
+            if (locate_point(pMid, mb, mi)) {
+                Vector3 tm;
+                if (travelDirection(mb, mi, pMid, tm)) t2 = tm;
+            }
+            Vector3 pNew = p + t2*h;
+            size_t nb = ib, ni = idx;
+            bool inDomain = locate_point(pNew, nb, ni);
+            bool sameCell = inDomain && nb == ib && ni == idx;
+            if (sameCell) {
+                p = pNew; s += direction*h;
+                h *= 2.0;
+                continue;
+            }
+            if (h > h0) {
+                // We stepped out of the cell with an enlarged step; back off and retry.
+                h = max(0.5*h, h0);
+                continue;
+            }
+            if (!inDomain) {
+                stopReason = "streamline left the flow domain";
+                return points;
+            }
+            if (points.length >= maxCells) {
+                stopReason = format("maximum number of cells (%d) reached", maxCells);
+                return points;
+            }
+            // Accept entry into a new cell.
+            p = pNew; s += direction*h;
+            // Guard against bouncing back and forth between two cells
+            // whose cell-average velocities point into each other.
+            if (points.length >= 2 && points[$-2].ib == nb && points[$-2].idx == ni) {
+                if (++nBounces > 10) {
+                    stopReason = "streamline is trapped between two cells";
+                    return points;
+                }
+            } else {
+                nBounces = 0;
+            }
+            ib = nb; idx = ni;
+            points ~= StreamlinePoint(p, s, ib, idx);
+            h0 = stepFraction * min_vertex_spacing(ib, idx);
+            h = h0;
+            if (h0 <= 0.0) {
+                stopReason = "streamline entered a cell of zero size";
+                return points;
+            }
+        }
+        stopReason = format("maximum number of steps (%d) reached", maxSteps);
+        return points;
+    } // end trace_streamline()
+
     void subtract_ref_soln(string fileName)
     {
         lua_State* L = luaL_newstate();
@@ -413,6 +584,202 @@ public:
     } // end write_vtk_files()
 
 private:
+    // Lazily-built data for linear velocity reconstruction (streamline tracing).
+    LinearVelocityData[][] lvData;   // per block, per cell
+    size_t[][][] vtxToCells;         // per block, per vertex: cells using that vertex
+
+    Vector3 velocity_at(size_t ib, size_t i, ref const(Vector3) p, bool linear)
+    // Velocity at point p, which lies in cell i of block ib.
+    // Helper function for estimating velocity during streamline tracing.
+    // If linear is false, return the cell-average velocity.
+    {
+        auto fb = flowBlocks[ib];
+        immutable bool threeD = (fb.variableIndex.get("vel.z", size_t.max) != size_t.max);
+        double[3] v = [fb["vel.x", i], fb["vel.y", i], threeD ? fb["vel.z", i] : 0.0];
+        if (!linear) return Vector3(v[0], v[1], v[2]);
+        auto lv = linear_velocity_data(ib, i);
+        double[3] dx = [p.x.re - fb["pos.x", i], p.y.re - fb["pos.y", i],
+                        threeD ? p.z.re - fb["pos.z", i] : 0.0];
+        foreach (c; 0 .. 3) {
+            double vc = v[c];
+            foreach (d; 0 .. 3) vc += lv.grad[c][d] * dx[d];
+            // In cells whose neighbours lie mostly on one side (walls, domain and block
+            // boundaries) the true extremum is often beyond the neighbourhood's range,
+            // e.g. flow turning to become wall-parallel, so there the clip range is widened
+            // by half its span at each end. Without this, the reconstruction collapses to
+            // the cell-average velocity in wall cells and streamlines drift into walls.
+            // Half is what a linear variation needs to reach the wall face on a uniform grid:
+            // the face is half a cell from the centre, and the nearest neighbour is one cell away.
+            double clipMargin = lv.oneSided ? 0.5*(lv.vmax[c] - lv.vmin[c]) : 0.0;
+            // Clip to the range of values in the cell and its neighbours
+            // so that the reconstruction does not overshoot (e.g. at shocks).
+            v[c] = fmin(fmax(vc, lv.vmin[c] - clipMargin), lv.vmax[c] + clipMargin);
+        }
+        return Vector3(v[0], v[1], v[2]);
+    } // end velocity_at()
+
+    ref LinearVelocityData linear_velocity_data(size_t ib, size_t i)
+    {
+        if (lvData.length != nBlocks) lvData.length = nBlocks;
+        if (lvData[ib].length == 0) lvData[ib].length = flowBlocks[ib].ncells;
+        if (!lvData[ib][i].done) compute_velocity_gradient(ib, i);
+        return lvData[ib][i];
+    } // end linear_velocity_data()
+
+    size_t[] cells_sharing_vertices(size_t ib, size_t i)
+    // Cells in block ib that share at least one vertex with cell i, not including cell i.
+    {
+        auto g = gridBlocks[ib];
+        size_t nvtx; size_t[8] vtx;
+        if (vtxToCells.length != nBlocks) vtxToCells.length = nBlocks;
+        if (vtxToCells[ib].length == 0) {
+            vtxToCells[ib].length = g.nvertices;
+            foreach (c; 0 .. g.ncells) {
+                g.copy_vtx_id_list_for_cell(vtx, nvtx, c);
+                foreach (k; 0 .. nvtx) vtxToCells[ib][vtx[k]] ~= c;
+            }
+        }
+        size_t[] nbrs;
+        g.copy_vtx_id_list_for_cell(vtx, nvtx, i);
+        foreach (k; 0 .. nvtx) {
+            foreach (c; vtxToCells[ib][vtx[k]]) {
+                if (c != i && !canFind(nbrs, c)) nbrs ~= c;
+            }
+        }
+        return nbrs;
+    } // end cells_sharing_vertices()
+
+    bool set_up_leastsq_weights(double[3][] cloud_pos, size_t dimensions, double[] wx, double[] wy, double[] wz)
+    // Weights for least-squares gradients about the first point in the cloud, ported from
+    // FlowGradients.set_up_workspace_leastsq_via_normal() in flowgradients.d.
+    // Returns false if the points are colinear (or coplanar in 3D).
+    {
+        size_t n = cloud_pos.length;
+        auto dx = new double[n], dy = new double[n], dz = new double[n];
+        // These are the square of the weights on the original linear constraint eqns.
+        auto weights2 = new double[n];
+        foreach (i; 1 .. n) {
+            dx[i] = cloud_pos[i][0] - cloud_pos[0][0];
+            dy[i] = cloud_pos[i][1] - cloud_pos[0][1];
+            dz[i] = cloud_pos[i][2] - cloud_pos[0][2];
+            double r2 = dx[i]*dx[i] + dy[i]*dy[i] + dz[i]*dz[i];
+            weights2[i] = (r2 > 0.0) ? 1.0/r2 : 0.0;
+        }
+        // Assemble and invert the normal matrix.
+        // We'll reuse the resulting inverse for each velocity component.
+        double xx = 0.0; double xy = 0.0; double xz = 0.0;
+        double yy = 0.0; double yz = 0.0; double zz = 0.0;
+        foreach (i; 1 .. n) {
+            xx += weights2[i]*dx[i]*dx[i]; xy += weights2[i]*dx[i]*dy[i]; xz += weights2[i]*dx[i]*dz[i];
+            yy += weights2[i]*dy[i]*dy[i]; yz += weights2[i]*dy[i]*dz[i]; zz += weights2[i]*dz[i]*dz[i];
+        }
+        // Larger than the solver's tolerance, to catch blocks that are one cell wide.
+        immutable double tol = 1.0e-12;
+        if (dimensions == 3) {
+            double[6][3] xTx; // normal matrix, augmented to give 6 entries per row
+            xTx[0] = [xx, xy, xz, 1.0, 0.0, 0.0];
+            xTx[1] = [xy, yy, yz, 0.0, 1.0, 0.0];
+            xTx[2] = [xz, yz, zz, 0.0, 0.0, 1.0];
+            double very_small_value = tol*(normInf!(3,3,6,double)(xTx))^^3;
+            if (0 != computeInverse!(3,3,6,double)(xTx, very_small_value)) return false;
+            foreach (i; 1 .. n) {
+                wx[i] = weights2[i]*(xTx[0][3]*dx[i] + xTx[0][4]*dy[i] + xTx[0][5]*dz[i]);
+                wy[i] = weights2[i]*(xTx[1][3]*dx[i] + xTx[1][4]*dy[i] + xTx[1][5]*dz[i]);
+                wz[i] = weights2[i]*(xTx[2][3]*dx[i] + xTx[2][4]*dy[i] + xTx[2][5]*dz[i]);
+            }
+        } else {
+            double[4][2] xTx; // normal matrix, augmented to give 4 entries per row
+            xTx[0] = [xx, xy, 1.0, 0.0];
+            xTx[1] = [xy, yy, 0.0, 1.0];
+            double very_small_value = tol*(normInf!(2,2,4,double)(xTx))^^2;
+            if (0 != computeInverse!(2,2,4,double)(xTx, very_small_value)) return false;
+            foreach (i; 1 .. n) {
+                wx[i] = weights2[i]*(xTx[0][2]*dx[i] + xTx[0][3]*dy[i]);
+                wy[i] = weights2[i]*(xTx[1][2]*dx[i] + xTx[1][3]*dy[i]);
+                wz[i] = 0.0;
+            }
+        }
+        return true;
+    } // end set_up_leastsq_weights()
+
+    void compute_velocity_gradient(size_t ib, size_t i)
+    // Weighted least-squares gradient of velocity in cell i of block ib, using
+    // all cells in the same block that share at least one vertex with it.
+    // Also records the min/max of each velocity component over the cell and
+    // those neighbours, for limiting the reconstruction.
+    // Note: neighbours in adjacent blocks are not used, so gradients in cells
+    // along block boundaries are one-sided.
+    {
+        auto fb = flowBlocks[ib];
+        immutable bool threeD = (fb.variableIndex.get("vel.z", size_t.max) != size_t.max);
+        // First cell in the cloud is the cell itself. Differences are taken about it.
+        size_t[] cloud = [i] ~ cells_sharing_vertices(ib, i);
+        size_t n = cloud.length;
+        auto pos = new double[3][n], vel = new double[3][n];
+        foreach (j, c; cloud) {
+            pos[j] = [fb["pos.x", c], fb["pos.y", c], threeD ? fb["pos.z", c] : 0.0];
+            vel[j] = [fb["vel.x", c], fb["vel.y", c], threeD ? fb["vel.z", c] : 0.0];
+        }
+        LinearVelocityData lv;
+        lv.vmin = vel[0]; lv.vmax = vel[0];
+        foreach (j; 1 .. n) {
+            foreach (comp; 0 .. 3) {
+                lv.vmin[comp] = fmin(lv.vmin[comp], vel[j][comp]);
+                lv.vmax[comp] = fmax(lv.vmax[comp], vel[j][comp]);
+            }
+        }
+        // If we cannot get a gradient from the cloud, leave it as zero,
+        // so that we end up using the cell-average velocity.
+        auto wx = new double[n], wy = new double[n], wz = new double[n];
+        if (set_up_leastsq_weights(pos, threeD ? 3 : 2, wx, wy, wz)) {
+            foreach (j; 1 .. n) {
+                foreach (comp; 0 .. 3) {
+                    double dv = vel[j][comp] - vel[0][comp];
+                    lv.grad[comp][0] += wx[j]*dv;
+                    lv.grad[comp][1] += wy[j]*dv;
+                    lv.grad[comp][2] += wz[j]*dv;
+                }
+            }
+        }
+        // Interior stencils are roughly balanced (unit vectors nearly cancel);
+        // at a boundary they all point away from it.
+        double[3] dirSum = 0.0;
+        foreach (j; 1 .. n) {
+            double[3] d = pos[j][] - pos[0][];
+            double r = sqrt(d[0]*d[0] + d[1]*d[1] + d[2]*d[2]);
+            if (r > 0.0) dirSum[] += d[]/r;
+        }
+        double balance = sqrt(dirSum[0]^^2 + dirSum[1]^^2 + dirSum[2]^^2) / fmax(1.0, n-1);
+        lv.oneSided = (balance > 0.25);
+        lv.done = true;
+        lvData[ib][i] = lv;
+    } // end compute_velocity_gradient()
+
+    double min_vertex_spacing(size_t ib, size_t i)
+    // Smallest non-degenerate distance between any pair of vertices of a cell.
+    // Collapsed edges (e.g. at an axis) are ignored.
+    {
+        auto g = gridBlocks[ib];
+        size_t nvtx; size_t[8] vtx;
+        g.copy_vtx_id_list_for_cell(vtx, nvtx, i);
+        double dmax = 0.0;
+        double[] dists;
+        foreach (a; 0 .. nvtx) {
+            foreach (b; a+1 .. nvtx) {
+                auto va = g.vertices[vtx[a]]; auto vb = g.vertices[vtx[b]];
+                double dx = va.x.re - vb.x.re;
+                double dy = va.y.re - vb.y.re;
+                double dz = va.z.re - vb.z.re;
+                double d = sqrt(dx*dx + dy*dy + dz*dz);
+                dists ~= d;
+                dmax = fmax(dmax, d);
+            }
+        }
+        double dmin = dmax;
+        foreach (d; dists) { if (d > 1.0e-9*dmax) dmin = fmin(dmin, d); }
+        return dmin;
+    } // end min_vertex_spacing()
+
     bool kdtree_made = false;
     Node[] nodes;
     Node* root;

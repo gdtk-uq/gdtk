@@ -109,6 +109,7 @@ LMR_CMD_FILES = $(LMR_CMD)/cmdhelper.d \
 	$(LMR_CMD)/customscript.d \
 	$(LMR_CMD)/deformgrid.d \
 	$(LMR_CMD)/extractline.d \
+	$(LMR_CMD)/extractstreamline.d \
 	$(LMR_CMD)/gradient2vtk.d \
 	$(LMR_CMD)/limiter2vtk.d \
 	$(LMR_CMD)/listspecies.d \

@@ -63,6 +63,26 @@ def test_snapshot_steady():
     assert proc.returncode == 0, "Failed during: " + cmd
     assert os.path.exists('lmrsim/vtk')
 
+def test_streamline_steady():
+    cmd = "lmr extract-streamline --start-points=0.05,0.3 --direction=forward --names=p,vel.x,vel.y"
+    proc = subprocess.run(cmd.split(), capture_output=True, text=True)
+    assert proc.returncode == 0, "Failed during: " + cmd
+    lines = [line for line in proc.stdout.split("\n") if line.strip()]
+    names = lines[0].split()
+    first = dict(zip(names, map(float, lines[1].split())))
+    last = dict(zip(names, map(float, lines[-1].split())))
+    # The outflow boundary is at x=1 and the cells are less than 0.03 long in the x-direction.
+    # Allow two cells because the last point is where the streamline entered its last cell.
+    assert last['pos.x'] > 0.94, "Failed to trace streamline to the outflow boundary."
+    # The shock compresses the gas and turns the flow away from the axis.
+    assert last['p'] > 1.3*first['p'], "Failed to see pressure rise along streamline."
+    assert last['vel.y'] > 100.0, "Failed to see flow turned by the shock."
+    # Extend the streamline to the outflow boundary, so that the check does not depend on
+    # where the streamline entered its last cell.
+    y_exit = last['pos.y'] + (1.0 - last['pos.x'])*last['vel.y']/last['vel.x']
+    # The expected height is from this simulation.
+    assert abs(y_exit - 0.412)/0.412 < 0.02, "Failed to see correct height at the outflow boundary."
+
 def test_cleanup_steady():
     cmd = "rm -r ./lmrsim"
     proc = subprocess.run(cmd.split())
