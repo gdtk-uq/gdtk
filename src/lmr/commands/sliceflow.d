@@ -104,7 +104,7 @@ options ([+] can be repeated):
      default: none (just write to STDOUT)
 
  -v, --verbose [+]
-     Increase verbosity.
+     Increase verbosity. Diagnostics are written to STDERR.
 
 `, cmdName);
 
@@ -133,14 +133,14 @@ int main_(string[] args)
                "add-vars", &addVarsStr
                );
     } catch (Exception e) {
-        writefln("Eilmer %s program quitting.", cmdName);
-        writeln("There is something wrong with the command-line arguments/options.");
-        writeln(e.msg);
+        stderr.writefln("Eilmer %s program quitting.", cmdName);
+        stderr.writeln("There is something wrong with the command-line arguments/options.");
+        stderr.writeln(e.msg);
         return 1;
     }
 
     if (verbosity > 0) {
-        writefln("lmr %s: Begin program.", cmdName);
+        stderr.writefln("lmr %s: Begin program.", cmdName);
     }
 
     string[] addVarsList;
@@ -161,7 +161,7 @@ int main_(string[] args)
     // or open a file ready for use if one is.
     File outfile = outFilename.empty() ? stdout : File(outFilename, "w");
     if (verbosity > 0) {
-        writefln("lmr %s: Slicing flow field for snapshot %s.", cmdName, snap);
+        stderr.writefln("lmr %s: Slicing flow field for snapshot %s.", cmdName, snap);
     }
     sliceListStr = sliceListStr.strip();
     sliceListStr = sliceListStr.replaceAll(regex("\""), "");
@@ -182,8 +182,8 @@ int main_(string[] args)
             if (canFind(soln.flowBlocks[0].variableNames, var)) {
                 namesList ~= var;
             } else {
-                writefln("Ignoring requested variable: %s", var);
-                writeln("This does not appear in list of flow solution variables.");
+                stderr.writefln("Ignoring requested variable: %s", var);
+                stderr.writeln("This does not appear in list of flow solution variables.");
             }
         }
     }
@@ -221,7 +221,7 @@ int main_(string[] args)
     } // end foreach sliceStr
 
     if (verbosity > 0) {
-        writefln("lmr %s: Done.", cmdName);
+        stderr.writefln("lmr %s: Done.", cmdName);
     }
     outfile.close();
     return 0;

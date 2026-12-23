@@ -96,7 +96,7 @@ options ([+] can be repeated):
      default: none (just write to STDOUT)
 
  -v, --verbose [+]
-     Increase verbosity.
+     Increase verbosity. Diagnostics are written to STDERR.
 
 `, cmdName);
 
@@ -125,14 +125,14 @@ int main_(string[] args)
                "add-vars", &addVarsStr
                );
     } catch (Exception e) {
-        writefln("Eilmer %s program quitting.", cmdName);
-        writeln("There is something wrong with the command-line arguments/options.");
-        writeln(e.msg);
+        stderr.writefln("Eilmer %s program quitting.", cmdName);
+        stderr.writeln("There is something wrong with the command-line arguments/options.");
+        stderr.writeln(e.msg);
         return 1;
     }
 
     if (verbosity > 0) {
-        writefln("lmr %s: Begin program.", cmdName);
+        stderr.writefln("lmr %s: Begin program.", cmdName);
     }
 
     string[] addVarsList;
@@ -152,7 +152,7 @@ int main_(string[] args)
     // or open a file ready for use if one is.
     File outfile = outFilename.empty() ? stdout : File(outFilename, "w");
     if (verbosity > 0) {
-        writefln("lmr %s: Extracting line from flow field for snapshot %s.", cmdName, snap);
+        stderr.writefln("lmr %s: Extracting line from flow field for snapshot %s.", cmdName, snap);
     }
     lineListStr = lineListStr.strip();
     lineListStr = lineListStr.replaceAll(regex("\""), "");
@@ -173,8 +173,8 @@ int main_(string[] args)
             if (canFind(soln.flowBlocks[0].variableNames, var)) {
                 namesList ~= var;
             } else {
-                writefln("Ignoring requested variable: %s", var);
-                writeln("This does not appear in list of flow solution variables.");
+                stderr.writefln("Ignoring requested variable: %s", var);
+                stderr.writeln("This does not appear in list of flow solution variables.");
             }
         }
     }
@@ -208,7 +208,7 @@ int main_(string[] args)
         size_t n = to!size_t(items[6]);
         auto count = soln.find_enclosing_cells_along_line(p0, p1, n, cells_found);
         if (verbosity > 0) {
-            writeln("# Info: Found ", count, " cells from point ", p0, " to point ", p1);
+            stderr.writeln("# Info: Found ", count, " cells from point ", p0, " to point ", p1);
         }
     } // end foreach lineStr
     foreach(i; 0 .. cells_found.length) {
@@ -225,7 +225,7 @@ int main_(string[] args)
     }
 
     if (verbosity > 0) {
-        writefln("lmr %s: Done.", cmdName);
+        stderr.writefln("lmr %s: Done.", cmdName);
     }
     outfile.close();
     return 0;

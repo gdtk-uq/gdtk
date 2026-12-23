@@ -107,7 +107,7 @@ options ([+] can be repeated):
      default: none (just write to STDOUT)
 
  -v, --verbose [+]
-     Increase verbosity.
+     Increase verbosity. Diagnostics are written to STDERR.
 
 `, cmdName);
 
@@ -138,14 +138,14 @@ int main_(string[] args)
                "add-vars", &addVarsStr
                );
     } catch (Exception e) {
-        writefln("Eilmer %s program quitting.", cmdName);
-        writeln("There is something wrong with the command-line arguments/options.");
-        writeln(e.msg);
+        stderr.writefln("Eilmer %s program quitting.", cmdName);
+        stderr.writeln("There is something wrong with the command-line arguments/options.");
+        stderr.writeln(e.msg);
         return 1;
     }
 
     if (verbosity > 0) {
-        writefln("lmr %s: Begin program.", cmdName);
+        stderr.writefln("lmr %s: Begin program.", cmdName);
     }
 
     if (namesStr.empty) { // add default of "all" when nothing supplied
@@ -167,37 +167,37 @@ int main_(string[] args)
     }
 
     if (verbosity > 0) {
-        writefln("lmr %s: Probing flow field.", cmdName);
+        stderr.writefln("lmr %s: Probing flow field.", cmdName);
     }
 
     locationStr = locationStr.strip();
     if (verbosity > 2) {
-        writefln("Location string, as received: %s", locationStr);
+        stderr.writefln("Location string, as received: %s", locationStr);
     }
     locationStr = locationStr.replaceAll(regex("\""), "");
     if (verbosity > 2) {
-        writefln("Location string, stripped of quotes: %s", locationStr);
+        stderr.writefln("Location string, stripped of quotes: %s", locationStr);
     }
     double[] xp, yp, zp;
     foreach(triple; locationStr.split(";")) {
         if (verbosity > 2) {
-            writefln("triple string: %s", triple);
+            stderr.writefln("triple string: %s", triple);
         }
         auto items = triple.split(",");
         xp ~= to!double(items[0]);
         yp ~= to!double(items[1]);
         zp ~= (items.length > 2) ? to!double(items[2]) : 0.0;
         if (verbosity > 2) {
-            writefln("location coordinates: %g %g %g", xp[$-1], yp[$-1], zp[$-1]);
+            stderr.writefln("location coordinates: %g %g %g", xp[$-1], yp[$-1], zp[$-1]);
         }
     }
     if (xp.length == 0) {
-        writeln("No probe locations given.");
+        stderr.writeln("No probe locations given.");
     }
 
     foreach (snap; snaps2process) {
         if (verbosity > 1) {
-            writefln("lmr %s: Probing flow field for snapshot %s.", cmdName, snap);
+            stderr.writefln("lmr %s: Probing flow field for snapshot %s.", cmdName, snap);
         }
         auto soln = new FlowSolution(to!int(snap), GlobalConfig.nFluidBlocks);
         soln.add_aux_variables(addVarsList);
@@ -216,8 +216,8 @@ int main_(string[] args)
         outfile.writefln("snapshot: %s", snap);
         foreach (ip; 0 .. xp.length) {
             if (verbosity > 2) {
-                writefln("lmr %s: Probing flow field at location [%g,%g,%g]",
-                         cmdName, xp[ip], yp[ip], zp[ip]);
+                stderr.writefln("lmr %s: Probing flow field at location [%g,%g,%g]",
+                                cmdName, xp[ip], yp[ip], zp[ip]);
             }
             auto nearest = soln.find_nearest_cell_centre(xp[ip], yp[ip], zp[ip]);
             size_t iblk = nearest[0]; size_t icell = nearest[1];
@@ -237,12 +237,12 @@ int main_(string[] args)
                              soln.get_value_str(iblk, icell, "pos.z"));
             foreach (var; namesList) {
                 if (verbosity > 2) {
-                    writefln("lmr %s: Probing flow field for variable= %s", cmdName, var);
+                    stderr.writefln("lmr %s: Probing flow field for variable= %s", cmdName, var);
                 }
                 if (!canFind(soln.flowBlocks[0].variableNames, var)) {
-                    writefln("Ignoring requested variable: %s", var);
-                    writeln("This does not appear in list of flow solution variables:");
-                    writeln("  ", soln.flowBlocks[0].variableNames);
+                    stderr.writefln("Ignoring requested variable: %s", var);
+                    stderr.writeln("This does not appear in list of flow solution variables:");
+                    stderr.writeln("  ", soln.flowBlocks[0].variableNames);
                     continue;
                 }
                 outfile.writefln("    %s: %s", var, soln.get_value_str(iblk, icell, var));
@@ -252,7 +252,7 @@ int main_(string[] args)
     }
 
     if (verbosity > 0) {
-        writefln("lmr %s: Done.", cmdName);
+        stderr.writefln("lmr %s: Done.", cmdName);
     }
     outfile.close();
     return 0;
