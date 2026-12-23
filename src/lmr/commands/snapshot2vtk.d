@@ -45,12 +45,13 @@ then the default is to process the final snapshot.
 options ([+] can be repeated):
 
  -s, --snapshot[s]+
-     comma separated array of snapshots to convert
+     comma separated array of snapshots to process
+     This cannot be used together with --all.
      examples:
        --snapshots=0,1,5 : processes snapshots 0, 1 and 5
        --snapshot=2 : processes snapshot 2 only
        --snapshot 1  --snapshot 4 : processes snapshots 1 and 4
-     default: none (empty array)
+     default: final snapshot
 
 
  -f, --final

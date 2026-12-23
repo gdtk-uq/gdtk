@@ -38,7 +38,7 @@ static this()
     compNormsCmd.helpMsg = format(
 `lmr %s [options]
 
-Compute norms for a snapshot based on selection of field variables.
+Compute norms for one or more snapshots based on selection of field variables.
 
 If a reference solution provided (as Lua file), then use that to compute error norms for
 selected field variables.
@@ -92,12 +92,13 @@ options ([+] can be repeated):
      default: none (just use entire domain)
 
  -s, --snapshot[s]+
-     comma separated array of snapshots to convert
+     comma separated array of snapshots to process
+     This cannot be used together with --all.
      examples:
        --snapshots=0,1,5 : processes snapshots 0, 1 and 5
        --snapshot=2 : processes snapshot 2 only
        --snapshot 1  --snapshot 4 : processes snapshots 1 and 4
-     default: none (empty array)
+     default: final snapshot
 
 
  -f, --final
@@ -164,13 +165,12 @@ int main_(string[] args)
     auto solidNormsVariables = solidNormsStr.split(",");
     foreach (var; solidNormsVariables) var = strip(var);
 
-    // Use stdout if no output filename is supplied,
-    // or open a file ready for use if one is.
-    File outfile = outFilename.empty() ? stdout : File(outFilename, "w");
-
     initConfiguration(); // To read in GlobalConfig
     auto availSnapshots = determineAvailableSnapshots();
     auto snaps2process = determineSnapshotsToProcess(availSnapshots, snapshots, allSnapshots, finalSnapshot);
+    // Use stdout if no output filename is supplied,
+    // or open a file ready for use if one is.
+    File outfile = outFilename.empty() ? stdout : File(outFilename, "w");
 
     /*
      * When doing time-marching, also add timestep information.

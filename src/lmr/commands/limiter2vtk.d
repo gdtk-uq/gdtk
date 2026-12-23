@@ -8,6 +8,7 @@
 module lmr.commands.limiter2vtk;
 
 import std.algorithm.mutation : remove;
+import std.algorithm.searching : canFind;
 import std.bitmanip;
 import std.conv;
 import std.file;
@@ -48,12 +49,13 @@ then the default is to process the final snapshot.
 options ([+] can be repeated):
 
  -s, --snapshot[s]+
-     comma separated array of snapshots to convert
+     comma separated array of snapshots to process
+     This cannot be used together with --all.
      examples:
-       --snapshots=0,1,5 : processes snapshots 0, 1 and 5
+       --snapshots=1,2,5 : processes snapshots 1, 2 and 5
        --snapshot=2 : processes snapshot 2 only
        --snapshot 1  --snapshot 4 : processes snapshots 1 and 4
-     default: none (empty array)
+     default: final snapshot
 
 
  -f, --final
@@ -110,6 +112,10 @@ int main_(string[] args)
     variables = readVariablesFromMetadata(lmrCfg.limiterMetadataFile); 
 
     auto availSnapshots = determineAvailableSnapshots();
+    if (canFind(snapshots, 0)) {
+        throw new SnapshotSelectionException(
+            "Snapshot 0 cannot be processed because it is the initial condition, which has no limiter values.");
+    }
     auto snaps2process = determineSnapshotsToProcess(availSnapshots, snapshots, allSnapshots, finalSnapshot);
 
     /*

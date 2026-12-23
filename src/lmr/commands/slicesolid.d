@@ -32,12 +32,12 @@ string cmdName = "slice-solid";
 static this()
 {
     sliceSolidCmd.main = &main_;
-    sliceSolidCmd.description = "Slice solid-field snapshots (for structured grids).";
+    sliceSolidCmd.description = "Slice a solid-field snapshot (for structured grids).";
     sliceSolidCmd.shortDescription = sliceSolidCmd.description;
     sliceSolidCmd.helpMsg = format(
 `lmr %s [options]
 
-Slice solid-field snapshots across index-directions,
+Slice a solid-field snapshot across index-directions,
 for a selection of field variables.
 The really only makes sense for structured-grid blocks.
 
@@ -75,16 +75,15 @@ options ([+] can be repeated):
      default: none (report nothing)
 
  -s, --snapshot
-     an integer of the snapshot to process for slicing
+     the snapshot to process
+     Only one snapshot can be selected, and not together with --final.
      examples:
        --snapshot=2 : processes snapshot 2
        -s 4 : processes snapshot 4
-     default: none (empty array)
-
+     default: final snapshot
 
  -f, --final
      process the final snapshot
-     If given, this overrides the "-s" option (above).
      default: false
 
  -o, --output
@@ -103,7 +102,7 @@ options ([+] can be repeated):
 int main_(string[] args)
 {
     int verbosity = 0;
-    int snapshot = -1; // -1 signals no selection set
+    int[] snapshots;
     bool finalSnapshot = false;
     string namesStr;
     string outFilename;
@@ -113,7 +112,7 @@ int main_(string[] args)
                config.bundling,
                "v|verbose+", &verbosity,
                "n|names", &namesStr,
-               "s|snapshot", &snapshot,
+               "s|snapshot", &snapshots,
                "f|final", &finalSnapshot,
                "o|output", &outFilename,
                "l|slice-list", &sliceListStr
@@ -133,19 +132,13 @@ int main_(string[] args)
         // add default, for when nothing supplied
         namesStr ~= "all";
     }
-    // Use stdout if no output filename is supplied,
-    // or open a file ready for use if one is.
-    File outfile = outFilename.empty() ? stdout : File(outFilename, "w");
     //
     initConfiguration(); // To read in GlobalConfig
     auto availSnapshots = determineAvailableSnapshots();
-    checkSnapshotsAreAvailable(availSnapshots, (snapshot >= 0 && !finalSnapshot) ? [snapshot] : []);
-    // Set to final snapshot if given no other options
-    auto snap = to!int(availSnapshots[$-1]);
-    // Test if a specific snapshot is given
-    if (snapshot >= 0) snap = snapshot;
-    //Override other options if final requested
-    if (finalSnapshot) snap = to!int(availSnapshots[$-1]);
+    auto snap = determineSingleSnapshot(availSnapshots, snapshots, finalSnapshot);
+    // Use stdout if no output filename is supplied,
+    // or open a file ready for use if one is.
+    File outfile = outFilename.empty() ? stdout : File(outFilename, "w");
     if (verbosity > 0) {
         writefln("lmr %s: Slicing solid field for snapshot %s.", cmdName, snap);
     }

@@ -35,12 +35,12 @@ string cmdName = "extract-line";
 static this()
 {
     extractLineCmd.main = &main_;
-    extractLineCmd.description = "Extract lines of data from flow-field snapshots.";
+    extractLineCmd.description = "Extract lines of data from a flow-field snapshot.";
     extractLineCmd.shortDescription = extractLineCmd.description;
     extractLineCmd.helpMsg = format(
 `lmr %s [options]
 
-Extract lines of data from flow-field snapshots,
+Extract lines of data from a flow-field snapshot,
 for a selection of flow field variables.
 Works on structured-grid and unstructured-grid blocks.
 
@@ -77,22 +77,16 @@ options ([+] can be repeated):
      Note that you need the quotes to stop the shell from cutting your command at the semicolon.
      default: none (report nothing)
 
- -s, --snapshot[s]+
-     comma separated array of snapshots to convert
-     Note that only the last one will be processed.
+ -s, --snapshot
+     the snapshot to process
+     Only one snapshot can be selected, and not together with --final.
      examples:
-       --snapshots=0,1,5 : processes snapshots 0, 1 and 5
-       --snapshot=2 : processes snapshot 2 only
-       --snapshot 1  --snapshot 4 : processes snapshots 1 and 4
-     default: none (empty array)
-
+       --snapshot=2 : processes snapshot 2
+       -s 4 : processes snapshot 4
+     default: final snapshot
 
  -f, --final
      process the final snapshot
-     default: false
-
- -a, --all
-     process all snapshots
      default: false
 
  -o, --output
@@ -113,7 +107,6 @@ int main_(string[] args)
     int verbosity = 0;
     int[] snapshots;
     bool finalSnapshot = false;
-    bool allSnapshots = false;
     bool binaryFormat = false;
     string namesStr;
     string outFilename;
@@ -125,9 +118,8 @@ int main_(string[] args)
                config.bundling,
                "v|verbose+", &verbosity,
                "n|names", &namesStr,
-               "s|snapshots|snapshot", &snapshots,
+               "s|snapshot", &snapshots,
                "f|final", &finalSnapshot,
-               "a|all", &allSnapshots,
                "o|output", &outFilename,
                "l|line-list", &lineListStr,
                "add-vars", &addVarsStr
@@ -153,14 +145,12 @@ int main_(string[] args)
         namesStr ~= "all";
     }
     //
+    initConfiguration(); // To read in GlobalConfig
+    auto availSnapshots = determineAvailableSnapshots();
+    auto snap = determineSingleSnapshot(availSnapshots, snapshots, finalSnapshot);
     // Use stdout if no output filename is supplied,
     // or open a file ready for use if one is.
     File outfile = outFilename.empty() ? stdout : File(outFilename, "w");
-    //
-    initConfiguration(); // To read in GlobalConfig
-    auto availSnapshots = determineAvailableSnapshots();
-    auto snaps2process = determineSnapshotsToProcess(availSnapshots, snapshots, allSnapshots, finalSnapshot);
-    auto snap = snaps2process[$-1];
     if (verbosity > 0) {
         writefln("lmr %s: Extracting line from flow field for snapshot %s.", cmdName, snap);
     }
