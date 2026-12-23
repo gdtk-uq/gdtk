@@ -92,7 +92,7 @@ options ([+] can be repeated):
      default: false, do NOT use the snapshot shock detector values
 
  -v, --verbose [+]
-     Increase verbosity.
+     Increase verbosity. Diagnostics are written to STDERR.
 `, cmdName);
 }
 
@@ -117,9 +117,9 @@ int main(string[] args)
                "rfl|read-frozen-limiter-values", &readFrozenLimiterValues,
                "rfs|read-frozen-shock-detector-values", &readFrozenShockDetectorValues);
     } catch (Exception e) {
-        writefln("Eilmer %s program quitting.", cmdName);
-        writeln("There is something wrong with the command-line arguments/options.");
-        writeln(e.msg);
+        stderr.writefln("Eilmer %s program quitting.", cmdName);
+        stderr.writeln("There is something wrong with the command-line arguments/options.");
+        stderr.writeln(e.msg);
         return 1;
     }
 
@@ -128,7 +128,7 @@ int main(string[] args)
         return 0;
     }
 
-    if (verbosity > 0) writefln("%s: Begin program.", cmdName);
+    if (verbosity > 0) stderr.writefln("%s: Begin program.", cmdName);
 
     int snapshot;
     try {
@@ -142,7 +142,7 @@ int main(string[] args)
     // or open a file ready for use if one is.
     File outfile = outFilename.empty() ? stdout : File(outFilename, "w");
 
-    if (verbosity > 0) writefln("%s: Performing check with snapshot {%d}", cmdName, snapshot);
+    if (verbosity > 0) stderr.writefln("%s: Performing check with snapshot {%d}", cmdName, snapshot);
 
     /*
      * 0. Initialize Newton-Krylov simulation
@@ -174,8 +174,8 @@ int main(string[] args)
     // Perform a residual evaluation to populate the ghost cells. This must occur after the frozen shock-detector flags are set.
     evalResidualWorker(0);
 
-    if (verbosity > 1) writefln("%s: Performing check with Jacobian perturbation parameter %.4e and Frechet perturbation parameter %.4e",
-                                cmdName, nkCfg.preconditionerPerturbation, nkCfg.frechetDerivativePerturbation);
+    if (verbosity > 1) stderr.writefln("%s: Performing check with Jacobian perturbation parameter %.4e and Frechet perturbation parameter %.4e",
+                                       cmdName, nkCfg.preconditionerPerturbation, nkCfg.frechetDerivativePerturbation);
 
     // prepare fluidblock (note that this program only operates on a single fluidblock)
     auto blk = localFluidBlocks[0];
@@ -310,7 +310,7 @@ void readLimiterValues(int snapshot)
                 }
             }
             if (cfg.MHD) {
-                writeln("WARNING: lmr-check-jacobian currently does not support reading MHD limiter values, proceeding with re-evaluated MHD limiter values.");
+                stderr.writeln("WARNING: lmr-check-jacobian currently does not support reading MHD limiter values, proceeding with re-evaluated MHD limiter values.");
             }
         }
     }

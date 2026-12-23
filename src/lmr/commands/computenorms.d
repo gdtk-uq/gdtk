@@ -116,7 +116,7 @@ options ([+] can be repeated):
      default: none (just write to STDOUT)
 
  -v, --verbose [+]
-     Increase verbosity.
+     Increase verbosity. Diagnostics are written to STDERR.
 
 `, cmdName);
 
@@ -146,14 +146,14 @@ int main_(string[] args)
                "o|output", &outFilename,
                "limit-to-region", &region);
     } catch (Exception e) {
-        writefln("Eilmer %s program quitting.", cmdName);
-        writeln("There is something wrong with the command-line arguments/options.");
-        writeln(e.msg);
+        stderr.writefln("Eilmer %s program quitting.", cmdName);
+        stderr.writeln("There is something wrong with the command-line arguments/options.");
+        stderr.writeln(e.msg);
         return 1;
     }
 
     if (verbosity > 0) {
-        writefln("lmr %s: Begin program.", cmdName);
+        stderr.writefln("lmr %s: Begin program.", cmdName);
     }
 
     if (normsStr.empty) { // add default of "rho" when nothing supplied
@@ -181,12 +181,12 @@ int main_(string[] args)
     }
 
     if (verbosity > 0) {
-        writefln("lmr %s: Computing norms.", cmdName);
+        stderr.writefln("lmr %s: Computing norms.", cmdName);
     }
 
     foreach (isnap, snap; snaps2process) {
         if (verbosity > 1) {
-            writefln("lmr %s: Computing norms for fluid snapshot %s.", cmdName, snap);
+            stderr.writefln("lmr %s: Computing norms for fluid snapshot %s.", cmdName, snap);
         }
         double simTime = (GlobalConfig.solverMode == SolverMode.transient || GlobalConfig.solverMode == SolverMode.dual_time_stepping) ? times[isnap] : -1.0;
         auto soln = new FlowSolution(to!int(snap), GlobalConfig.nFluidBlocks, simTime);
@@ -200,10 +200,10 @@ int main_(string[] args)
         }
         foreach (var; normsVariables) {
             if (verbosity > 2) {
-                writefln("lmr %s: Computing norm for variable= %s", cmdName, var);
+                stderr.writefln("lmr %s: Computing norm for variable= %s", cmdName, var);
             }
             if (!canFind(soln.flowBlocks[0].variableNames, var)) {
-                writeln(format("Ignoring requested variable \"%s\". This does not appear in list of flow solution variables.", var));
+                stderr.writeln(format("Ignoring requested variable \"%s\". This does not appear in list of flow solution variables.", var));
                 continue;
             }
             auto norms = soln.compute_volume_weighted_norms(var, region);
@@ -219,7 +219,7 @@ int main_(string[] args)
     if (GlobalConfig.nSolidBlocks > 0 && solidNormsVariables.length > 0) {
         foreach (isnap, snap; snaps2process) {
             if (verbosity > 1) {
-                writefln("lmr %s: Computing norms for solid snapshot %s.", cmdName, snap);
+                stderr.writefln("lmr %s: Computing norms for solid snapshot %s.", cmdName, snap);
             }
             double simTime = (GlobalConfig.solverMode == SolverMode.transient) ? times[isnap] : -1.0;
             auto soln = new SolidSolution(to!int(snap), GlobalConfig.nSolidBlocks, simTime);
@@ -233,10 +233,10 @@ int main_(string[] args)
             }
             foreach (var; solidNormsVariables) {
                 if (verbosity > 2) {
-                    writefln("lmr %s: Computing norm for variable= %s", cmdName, var);
+                    stderr.writefln("lmr %s: Computing norm for variable= %s", cmdName, var);
                 }
                 if (!canFind(soln.solidBlocks[0].variableNames, var)) {
-                    writeln(format("Ignoring requested variable \"%s\". This does not appear in list of solid solution variables.", var));
+                    stderr.writeln(format("Ignoring requested variable \"%s\". This does not appear in list of solid solution variables.", var));
                     continue;
                 }
                 auto norms = soln.compute_volume_weighted_norms(var, region);
@@ -251,7 +251,7 @@ int main_(string[] args)
     }
 
     if (verbosity > 0) {
-        writefln("lmr %s: Done.", cmdName);
+        stderr.writefln("lmr %s: Done.", cmdName);
     }
     outfile.close();
     return 0;
