@@ -33,12 +33,12 @@ string cmdName = "slice-flow";
 static this()
 {
     sliceFlowCmd.main = &main_;
-    sliceFlowCmd.description = "Slice flow-field snapshots (for structured grids).";
+    sliceFlowCmd.description = "Slice a flow-field snapshot (for structured grids).";
     sliceFlowCmd.shortDescription = sliceFlowCmd.description;
     sliceFlowCmd.helpMsg = format(
 `lmr %s [options]
 
-Slice flow-field snapshots across index-directions,
+Slice a flow-field snapshot across index-directions,
 for a selection of flow field variables.
 The really only makes sense for structured-grid blocks.
 
@@ -85,22 +85,16 @@ options ([+] can be repeated):
 
      default: none (report nothing)
 
- -s, --snapshot[s]+
-     comma separated array of snapshots to convert
-     Note that only the last one will be processed.
+ -s, --snapshot
+     the snapshot to process
+     Only one snapshot can be selected, and not together with --final.
      examples:
-       --snapshots=0,1,5 : processes snapshots 0, 1 and 5
-       --snapshot=2 : processes snapshot 2 only
-       --snapshot 1  --snapshot 4 : processes snapshots 1 and 4
-     default: none (empty array)
-
+       --snapshot=2 : processes snapshot 2
+       -s 4 : processes snapshot 4
+     default: final snapshot
 
  -f, --final
      process the final snapshot
-     default: false
-
- -a, --all
-     process all snapshots
      default: false
 
  -o, --output
@@ -121,7 +115,6 @@ int main_(string[] args)
     int verbosity = 0;
     int[] snapshots;
     bool finalSnapshot = false;
-    bool allSnapshots = false;
     bool binaryFormat = false;
     string namesStr;
     string outFilename;
@@ -133,9 +126,8 @@ int main_(string[] args)
                config.bundling,
                "v|verbose+", &verbosity,
                "n|names", &namesStr,
-               "s|snapshots|snapshot", &snapshots,
+               "s|snapshot", &snapshots,
                "f|final", &finalSnapshot,
-               "a|all", &allSnapshots,
                "o|output", &outFilename,
                "l|slice-list", &sliceListStr,
                "add-vars", &addVarsStr
@@ -161,14 +153,13 @@ int main_(string[] args)
         // add default, for when nothing supplied
         namesStr ~= "all";
     }
-    // Use stdout if no output filename is supplied,
-    // or open a file ready for use if one is.
-    File outfile = outFilename.empty() ? stdout : File(outFilename, "w");
     //
     initConfiguration(); // To read in GlobalConfig
     auto availSnapshots = determineAvailableSnapshots();
-    auto snaps2process = determineSnapshotsToProcess(availSnapshots, snapshots, allSnapshots, finalSnapshot);
-    auto snap = snaps2process[$-1];
+    auto snap = determineSingleSnapshot(availSnapshots, snapshots, finalSnapshot);
+    // Use stdout if no output filename is supplied,
+    // or open a file ready for use if one is.
+    File outfile = outFilename.empty() ? stdout : File(outFilename, "w");
     if (verbosity > 0) {
         writefln("lmr %s: Slicing flow field for snapshot %s.", cmdName, snap);
     }

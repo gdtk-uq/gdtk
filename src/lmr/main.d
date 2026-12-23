@@ -2,7 +2,7 @@ import std.algorithm;
 import std.getopt;
 import std.stdio;
 
-import lmr.commands.cmdhelper : SnapshotNotAvailableException;
+import lmr.commands.cmdhelper : SnapshotSelectionException;
 import lmr.commands.command;
 import lmr.commands.computenorms;
 import lmr.commands.customscript;
@@ -116,6 +116,9 @@ int main(string[] args)
     bool versionWanted = false;
     bool versionLongWanted = false;
     NumberType numberType;
+    // Allow comma-separated lists for array options in all commands, eg. --snapshots=0,1,5
+    // (arraySep is a global provided by std.getopt.)
+    arraySep = ",";
     try {
         getopt(args,
                std.getopt.config.stopOnFirstNonOption,
@@ -183,7 +186,7 @@ int main(string[] args)
     if (cmd in commands) {
         try {
             return (*commands[cmd].main)(args);
-        } catch (SnapshotNotAvailableException e) {
+        } catch (SnapshotSelectionException e) {
             stderr.writefln("lmr %s: %s", cmd, e.msg);
             return 1;
         }

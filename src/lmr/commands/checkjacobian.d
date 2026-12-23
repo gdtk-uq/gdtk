@@ -60,16 +60,22 @@ Check formation of the Jacobian via two internal methods:
 
 Check the formation of the Jacobian for a snapshot of the field variables.
 
-If no snapshot option is passed, then process the final snapshot by default.
+If no options related to snapshot selection are given,
+then the default is to process the final snapshot.
 
 options ([+] can be repeated):
 
  -s, --snapshot
-     a single snapshot to use for Jacobian check
+     the snapshot to process
+     Only one snapshot can be selected, and not together with --final.
      examples:
-       --snapshot=5 : process snapshot 5
-       -s 2 : process snapshot 2
-     default: none
+       --snapshot=2 : processes snapshot 2
+       -s 4 : processes snapshot 4
+     default: final snapshot
+
+ -f, --final
+     process the final snapshot
+     default: false
 
  -o, --output
      write output to a file
@@ -94,16 +100,19 @@ int main(string[] args)
 {
     bool helpWanted = false;
     int verbosity = 0;
-    int snapshot = -1;
+    int[] snapshots;
+    bool finalSnapshot = false;
     string outFilename;
     bool readFrozenLimiterValues = false;
     bool readFrozenShockDetectorValues = false;
+    arraySep = ",";
     try {
         getopt(args,
                config.bundling,
                "h|help", &helpWanted,
                "v|verbose+", &verbosity,
-               "s|snapshot", &snapshot,
+               "s|snapshot", &snapshots,
+               "f|final", &finalSnapshot,
                "o|output", &outFilename,
                "rfl|read-frozen-limiter-values", &readFrozenLimiterValues,
                "rfs|read-frozen-shock-detector-values", &readFrozenShockDetectorValues);
@@ -121,25 +130,19 @@ int main(string[] args)
 
     if (verbosity > 0) writefln("%s: Begin program.", cmdName);
 
+    int snapshot;
+    try {
+        snapshot = to!int(determineSingleSnapshot(determineAvailableSnapshots(), snapshots, finalSnapshot));
+    } catch (SnapshotSelectionException e) {
+        stderr.writefln("%s: %s", cmdName, e.msg);
+        return 1;
+    }
+
     // Use stdout if no output filename is supplied,
     // or open a file ready for use if one is.
     File outfile = outFilename.empty() ? stdout : File(outFilename, "w");
 
-    auto availSnapshots = determineAvailableSnapshots();
-    int finalSnapshot = to!int(availSnapshots.length - 1);
-    if (snapshot < 0) { // assume nothing set, so select final snapshot
-        snapshot = finalSnapshot;
-    }
-    if (snapshot > finalSnapshot) {
-        // Rather than handle this error, let's define it away
-        // A snapshot request beyond the number available gets set to the final snapshot
-        // We'll warn the user though.
-        writefln("%s: WARNING", cmdName);
-        writefln("W: The snapshot requested {%d} is not available. Instead, selecting final snapshot {%d}.", snapshot, finalSnapshot);
-        snapshot = finalSnapshot;
-    }
-
-    if (verbosity > 1) writefln("%s: Performing check with snapshot {%d}", cmdName, snapshot);
+    if (verbosity > 0) writefln("%s: Performing check with snapshot {%d}", cmdName, snapshot);
 
     /*
      * 0. Initialize Newton-Krylov simulation

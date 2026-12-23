@@ -32,7 +32,7 @@ string cmdName = "extract-streamline";
 static this()
 {
     extractStreamlineCmd.main = &main_;
-    extractStreamlineCmd.description = "Extract data along streamlines from flow-field snapshots.";
+    extractStreamlineCmd.description = "Extract data along streamlines from a flow-field snapshot.";
     extractStreamlineCmd.shortDescription = extractStreamlineCmd.description;
     extractStreamlineCmd.helpMsg = format(
 `lmr %s --start-points="x,y,z;..." [options]
@@ -52,10 +52,8 @@ The flow values are the cell averages.
   seed : index of the start point, counting from 0
 Streamlines are separated by two blank lines.
 
-Only one snapshot is processed each time that the command is run.
 If no options related to snapshot selection are given,
 then the default is to process the final snapshot.
-The snapshot selected is reported on STDERR.
 
 options ([+] can be repeated):
 
@@ -94,14 +92,13 @@ options ([+] can be repeated):
          nrf (non-rotating-frame velocities)
          cyl (cylindrical coordinates: r, theta)
 
- -s, --snapshot[s]+
-     snapshot to process
-     Only one snapshot is processed. If the option is repeated,
-     the highest-numbered snapshot is selected.
+ -s, --snapshot
+     the snapshot to process
+     Only one snapshot can be selected, and not together with --final.
      examples:
        --snapshot=2 : processes snapshot 2
-       -s 2 -s 5    : processes snapshot 5 only
-     default: none (empty array)
+       -s 4 : processes snapshot 4
+     default: final snapshot
 
  -f, --final
      process the final snapshot
@@ -163,7 +160,7 @@ int main_(string[] args)
                "p|start-points|start-point", &startPointsStr,
                "d|direction", &directionStr,
                "n|names", &namesStr,
-               "s|snapshots|snapshot", &snapshots,
+               "s|snapshot", &snapshots,
                "f|final", &finalSnapshot,
                "o|output", &outFilename,
                "add-vars", &addVarsStr,
@@ -249,19 +246,10 @@ int main_(string[] args)
 
     initConfiguration(); // To read in GlobalConfig
     auto availSnapshots = determineAvailableSnapshots();
-    auto snaps2process = determineSnapshotsToProcess(availSnapshots, snapshots, false, finalSnapshot);
-    auto snap = snaps2process[$-1];
-    string reason;
-    if (snaps2process.length > 1) {
-        reason = "latest of the snapshots requested; only one is processed";
-    } else if (snapshots.empty && !finalSnapshot) {
-        reason = "final snapshot, by default";
-    } else if (snapshots.empty) {
-        reason = "final snapshot, as requested";
-    } else {
-        reason = "as requested";
+    auto snap = determineSingleSnapshot(availSnapshots, snapshots, finalSnapshot);
+    if (verbosity > 0) {
+        stderr.writefln("lmr %s: Tracing streamlines in flow field for snapshot %s.", cmdName, snap);
     }
-    stderr.writefln("lmr %s: Selecting snapshot %s (%s).", cmdName, snap, reason);
 
     // We do not want the kdtree: it cannot tell us when a point leaves the domain.
     auto soln = new FlowSolution(to!int(snap), GlobalConfig.nFluidBlocks, -1.0, ".", false);
