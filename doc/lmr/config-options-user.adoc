@@ -421,8 +421,9 @@ https://gdtk.uqcloud.net/docs/eilmer/technical-notes/hybrid-fluxes/[Hybrid fluxe
   _float_, default: `0.75`
 
 `config.max_mu_t_factor` ::
-  _float_, default: `300` +
+  _float_, default: `3000` +
   The turbulent viscosity is limited to laminar viscosity multiplied by this factor.
+  This limit is not applied in the `steady` and `dual_time_stepping` solver modes.
 
 `config.transient_mu_t_factor` ::
   _float_, default: `1.0`
