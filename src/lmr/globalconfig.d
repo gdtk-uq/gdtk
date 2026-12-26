@@ -105,6 +105,12 @@ string solverModeName(SolverMode sm)
     }
 }
 
+@nogc
+bool usesNewtonKrylov(SolverMode sm)
+{
+    return sm == SolverMode.steady || sm == SolverMode.dual_time_stepping;
+}
+
 SolverMode solverModeFromName(string name)
 {
     string name_ = name.replace("_", "-");
@@ -2450,7 +2456,16 @@ void set_config_for_core(JSONValue jsonData)
     */
     //
     // We have enough information here to create the ConservedQuantitiesIndices struct.
-    cfg.cqi = new ConservedQuantitiesIndices(cfg.dimensions, cfg.turb_model.nturb, cfg.MHD, cfg.n_species, cfg.n_modes, cfg.gmodel_master, cfg.turb_model);
+    // Note that for a multi-species simulation, the n species conservation
+    // equations and the total mass conservation equation are linearly
+    // dependent. Because of this, we deduct the number of conserved
+    // quantities by 1 for multi-species simulations, and remove the total
+    // mass conservation equation from the system of equations we are
+    // solving. For a discussion on this and other possible approaches see
+    // pg. 8 of Multicomponent Flow Modelling by V. Giovangigli (1999).
+    // (Comment moved here by NNG 24/04/08)
+    bool drop_mass = usesNewtonKrylov(cfg.solverMode) && cfg.n_species > 1;
+    cfg.cqi = new ConservedQuantitiesIndices(cfg.dimensions, cfg.turb_model.nturb, cfg.MHD, cfg.n_species, cfg.n_modes, cfg.gmodel_master, cfg.turb_model, drop_mass);
 } // end set_config_for_core()
 
 void set_config_for_blocks(JSONValue jsonData)

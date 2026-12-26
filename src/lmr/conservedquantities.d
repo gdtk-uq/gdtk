@@ -92,20 +92,8 @@ public:
     size_t ssf;
     string[] names;
 
-    this(int dimensions, size_t nturb, bool MHD, size_t nspecies, size_t nmodes, ref GasModel gmodel, ref TurbulenceModel turb_model) {
-
-        bool drop_mass_from_calculation = false;
-        version (newton_krylov) {
-            // Note that for a multi-species simulation, the n species conservation
-            // equations and the total mass conservation equation are linearly
-            // dependent. Because of this, we deduct the number of conserved
-            // quantities by 1 for multi-species simulations, and remove the total
-            // mass conservation equation from the system of equations we are
-            // solving. For a discussion on this and other possible approaches see
-            // pg. 8 of Multicomponent Flow Modelling by V. Giovangigli (1999).
-            // (Comment moved here by NNG 24/04/08)
-            if (nspecies > 1) { drop_mass_from_calculation = true; }
-        }
+    this(int dimensions, size_t nturb, bool MHD, size_t nspecies, size_t nmodes, ref GasModel gmodel, ref TurbulenceModel turb_model,
+         bool drop_mass_from_calculation) {
 
         if (drop_mass_from_calculation) {
             xMom = 0; names ~= "x-mom";

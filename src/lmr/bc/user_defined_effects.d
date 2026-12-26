@@ -726,7 +726,8 @@ private:
         auto cqi = blk.myConfig.cqi;
 
         lua_getfield(L, tblIdx, "mass");
-        if ( !lua_isnil(L, -1) ) {
+        bool massFluxGiven = !lua_isnil(L, -1);
+        if (massFluxGiven) {
             if (cqi.mass==0) iface.F[cqi.mass] += getDouble(L, tblIdx, "mass");
         }
         lua_pop(L, 1);
@@ -778,20 +779,10 @@ private:
                     int massfIdx = lua_gettop(L);
                     getSpeciesValsFromTable(L, gmodel, massfIdx, massflux, "species");
 
-                    version(steady_state) {
-                        foreach (i; 0 .. cqi.n_species) {
-                            iface.F[cqi.species+i] += massflux[i];
-                        }
-                    } else { // The transient code uses mass fractions instead
-                        double totalmassflux = 0.0;
-                        foreach (i; 0 .. cqi.n_species) {
-                            totalmassflux += massflux[i];
-                        }
-                        if (cqi.mass==0) iface.F[cqi.mass] += totalmassflux;
-
-                        foreach (i; 0 .. cqi.n_species) {
-                            iface.F[cqi.species+i] += massflux[i]/totalmassflux;
-                        }
+                    foreach (i; 0 .. cqi.n_species) {
+                        iface.F[cqi.species+i] += massflux[i];
+                        // The total mass flux is the sum, unless the user has set it above.
+                        if (cqi.mass==0 && !massFluxGiven) iface.F[cqi.mass] += massflux[i];
                     }
                 }
                 lua_pop(L, 1);

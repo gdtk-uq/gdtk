@@ -54,6 +54,9 @@ void getUDFSourceTermsForCell(lua_State* L, FluidFVCell cell, size_t gtl,
     //
     // Grab values from user-returned table at TOS
     // For any missing values, put in 0.0
+    lua_getfield(L, -1, "mass");
+    bool massSourceGiven = !lua_isnil(L, -1);
+    lua_pop(L, 1);
     if (cqi.mass==0) cell.Qudf[cqi.mass] = getNumberFromTable(L, -1, "mass", false, 0.0);
     cell.Qudf[cqi.xMom] = getNumberFromTable(L, -1, "momentum_x", false, 0.0);
     cell.Qudf[cqi.yMom] = getNumberFromTable(L, -1, "momentum_y", false, 0.0);
@@ -92,6 +95,10 @@ void getUDFSourceTermsForCell(lua_State* L, FluidFVCell cell, size_t gtl,
                     }
                     cell.Qudf[cqi.species+isp] = lua_tonumber(L, -1);
                     lua_pop(L, 1);
+                }
+                // The total mass source is the sum, unless the user has set it above.
+                if (cqi.mass==0 && !massSourceGiven) {
+                    foreach (isp; 0 .. cqi.n_species) { cell.Qudf[cqi.mass] += cell.Qudf[cqi.species+isp]; }
                 }
                 lua_pop(L, 1); // discard species table
             } else {
