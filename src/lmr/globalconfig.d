@@ -939,6 +939,9 @@ struct SolidDomainLooseUpdateOptions {
 
 final class GlobalConfig {
     shared static SolverMode solverMode = SolverMode.transient;
+    // The next two are not user options. They are set from solverMode in set_config_for_core().
+    shared static bool allocate_nk_memory = false; // storage in cells and blocks for the Newton-Krylov solver
+    shared static bool carry_total_mass = true; // total mass is one of the conserved quantities
     //
     shared static bool in_mpi_context = false; // Usual context is thread-parallel only.
     shared static int mpi_size = 0; // Number of MPI tasks, overall.
@@ -1443,6 +1446,7 @@ final class GlobalConfig {
 class LocalConfig {
 public:
     SolverMode solverMode;
+    bool allocate_nk_memory;
     bool in_mpi_context;
     int universe_blk_id;
     string grid_format;
@@ -1628,6 +1632,7 @@ public:
     {
         alias cfg = GlobalConfig;
         solverMode = cfg.solverMode;
+        allocate_nk_memory = cfg.allocate_nk_memory;
         in_mpi_context = cfg.in_mpi_context;
         this.universe_blk_id = universe_blk_id;
         grid_format = cfg.grid_format;
@@ -2445,6 +2450,7 @@ void set_config_for_core(JSONValue jsonData)
     } else {
         cfg.n_flow_time_levels = 1 + number_of_stages_for_update_scheme(cfg.gasdynamic_update_scheme);
     }
+    cfg.allocate_nk_memory = usesNewtonKrylov(cfg.solverMode);
     // [TODO] RJG, 2024-02-11
     //        Do we need this with the lmr5 I/O arrangement? Perhaps not. BlockIO should know what to do.
     /*
@@ -2464,8 +2470,8 @@ void set_config_for_core(JSONValue jsonData)
     // solving. For a discussion on this and other possible approaches see
     // pg. 8 of Multicomponent Flow Modelling by V. Giovangigli (1999).
     // (Comment moved here by NNG 24/04/08)
-    bool drop_mass = usesNewtonKrylov(cfg.solverMode) && cfg.n_species > 1;
-    cfg.cqi = new ConservedQuantitiesIndices(cfg.dimensions, cfg.turb_model.nturb, cfg.MHD, cfg.n_species, cfg.n_modes, cfg.gmodel_master, cfg.turb_model, drop_mass);
+    cfg.carry_total_mass = !usesNewtonKrylov(cfg.solverMode) || cfg.n_species == 1;
+    cfg.cqi = new ConservedQuantitiesIndices(cfg.dimensions, cfg.turb_model.nturb, cfg.MHD, cfg.n_species, cfg.n_modes, cfg.gmodel_master, cfg.turb_model, cfg.carry_total_mass);
 } // end set_config_for_core()
 
 void set_config_for_blocks(JSONValue jsonData)
