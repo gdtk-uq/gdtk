@@ -1135,12 +1135,11 @@ public:
     // to prevent the turbulent viscosity from being clipped in anything
     // but a very abnormal scneario.
     {
-        version(newton_krylov) {
-            // Don't put limits in the NK solver, it messes with the gradients
-        } else {
-            fs.mu_t = fmin(fs.mu_t, factor * fs.gas.mu);
-            fs.k_t = fmin(fs.k_t, factor * fs.gas.k); // ASSUMPTION re k
-        }
+        // Don't put limits in the NK solver, it messes with the gradients
+        if (myConfig.solverMode == SolverMode.steady ||
+            myConfig.solverMode == SolverMode.dual_time_stepping) { return; }
+        fs.mu_t = fmin(fs.mu_t, factor * fs.gas.mu);
+        fs.k_t = fmin(fs.k_t, factor * fs.gas.k); // ASSUMPTION re k
     }
 
     @nogc
