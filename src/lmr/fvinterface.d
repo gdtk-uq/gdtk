@@ -92,17 +92,6 @@ public:
     number[] hs; // enthalpies for diffusive flux
     number q_diffusion;
     number q_conduction;
-    //
-    // Shape sensitivity calculator workspace.
-    string global_id;
-    version(shape_sensitivity) {
-        //string global_id;
-	number[][] dFdU;
-        // arrays used to temporarily store data intended for the neighbouring block
-        // during construction of the external portion of the flow Jacobian.
-        size_t[] idList;
-        number[] aa;
-    }
 private:
     LocalConfig myConfig;
 
@@ -138,15 +127,6 @@ public:
             jy.length = n_species;
             jz.length = n_species;
             hs.length = n_species;
-        }
-        version(shape_sensitivity) {
-            dFdU.length = 7; // number of conserved variables; FIX-ME for versions
-            foreach (ref a; dFdU) a.length = 7;
-            foreach (i; 0..dFdU.length) {
-                foreach (j; 0..dFdU[i].length) {
-                    dFdU[i][j] = 0.0;
-                }
-            }
         }
         q_diffusion = to!number(0.0);
         q_conduction = to!number(0.0);
@@ -189,13 +169,6 @@ public:
             jy = other.jy.dup();
             jz = other.jz.dup();
             hs = other.hs.dup();
-        }
-        // FIX-ME - KYLE -- there's a typo here. Not sure the intent.
-        version(steadystate) {
-            dFdU_L.length = 5; // number of conserved variables; FIX-ME for versions
-            foreach (ref a; dFdU_L) a.length = 5;
-            dFdU_R.length = 5;
-            foreach (ref a; dFdU_R) a.length = 5;
         }
         q_diffusion = other.q_diffusion;
         q_conduction = other.q_conduction;

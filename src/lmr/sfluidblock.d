@@ -1,5 +1,5 @@
 // sfluidblock.d
-// Class for structured blocks of cells, for use within Eilmer4.
+// Class for structured blocks of cells, for use within Eilmer.
 // This is the "classic" block within the mbcns/Eilmer series
 // of flow simulation codes.
 

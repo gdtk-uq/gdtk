@@ -1,5 +1,5 @@
 // bc/boundary_condition.d
-// Base class for boundary condition objects, for use in Eilmer4
+// Base class for boundary condition objects, for use in Eilmer
 //
 // Peter J. 2014-07-20 : first cut.
 // RG & PJ  2015-12-03 : Decompose boundary conditions into lists of actions
@@ -54,8 +54,6 @@ BoundaryCondition make_BC_from_json(JSONValue jsonData, int blk_id, int boundary
     newBC.is_wall_with_viscous_effects = getJSONbool(jsonData, "is_wall_with_viscous_effects", true);
     newBC.ghost_cell_data_available = getJSONbool(jsonData, "ghost_cell_data_available", true);
     newBC.convective_flux_computed_in_bc = getJSONbool(jsonData, "convective_flux_computed_in_bc", false);
-    newBC.is_design_surface = getJSONbool(jsonData, "is_design_surface", false);
-    newBC.num_cntrl_pts = getJSONint(jsonData, "num_cntrl_pts", 0);
     // Assemble list of preReconAction effects
     auto preReconActions = jsonData["pre_recon_action"].array;
     foreach ( jsonObj; preReconActions ) {
@@ -106,8 +104,6 @@ public:
     string group;
     // Nature of the boundary condition that may be checked
     // by other parts of the CFD code.
-    bool is_design_surface = false;
-    int num_cntrl_pts = 0;
     bool is_wall_with_viscous_effects = true;
     bool ghost_cell_data_available = true;
     bool convective_flux_computed_in_bc = false;
@@ -115,21 +111,6 @@ public:
     FVInterface[] faces;
     FluidFVCell[] ghostcells;
     int[] outsigns;
-
-    // list of vertices along boundary, used for the mesh perturbation stage of the
-    // shape sensitivity calculator.
-    FVVertex[] vertices;
-    version(shape_sensitivity) {
-        // Bezier curve parameterisation data objects
-        Bezier bezier;
-        double[] ts;
-        Vector3[] surfacePoints;
-        // When forming the block local Jacobian matrices for parallel execution of the shape sensitivity calculator,
-        // we need to have copies of the neighbour block cells and interfaces that are effected
-        // by perturbations in the parent block. We will reference the objects in these arrays by their global ids.
-        FluidFVCell[size_t] neighbour_block_cells;
-        FVInterface[] neighbour_block_faces;
-    }
 
     // Working storage required when BC is a connection
     // to solid domain.
@@ -222,8 +203,6 @@ public:
         repr ~= "\", is_wall_with_viscous_effects= " ~ to!string(is_wall_with_viscous_effects);
         repr ~= ", ghost_cell_data_available= " ~ to!string(ghost_cell_data_available);
         repr ~= ", convective_flux_computed_in_bc= " ~ to!string(convective_flux_computed_in_bc);
-        repr ~= ", is_design_surface= " ~ to!string(is_design_surface);
-        repr ~= ", num_cntrl_pts= " ~ to!string(num_cntrl_pts);
         if ( preReconAction.length > 0 ) {
             repr ~= ", preReconAction=[" ~ to!string(preReconAction[0]);
             foreach (i; 1 .. preReconAction.length) {

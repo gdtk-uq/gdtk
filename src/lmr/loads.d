@@ -1,5 +1,5 @@
 /**
- * Eilmer4 boundary interface loads writing functions.
+ * Eilmer boundary interface loads writing functions.
  *
  * Author: Kyle Damm
  * First code: 2017-03-17
@@ -375,31 +375,26 @@ void computeRunTimeLoads()
     // 3. make that sum available on all processes.
     // 4. place the array values back in our convenient data structure
     version(mpi_parallel) {
-        version(nk_accelerator) {
-            throw new Error("computeRunTimeLoads(): not available in e4-nk-dist.");
+        foreach (grpIdx, group; runTimeLoads) {
+            // Place local values in groupedLoads on each process
+            groupedLoads[grpIdx*6+0] = group.resultantForce.x.re;
+            groupedLoads[grpIdx*6+1] = group.resultantForce.y.re;
+            groupedLoads[grpIdx*6+2] = group.resultantForce.z.re;
+            groupedLoads[grpIdx*6+3] = group.resultantMoment.x.re;
+            groupedLoads[grpIdx*6+4] = group.resultantMoment.y.re;
+            groupedLoads[grpIdx*6+5] = group.resultantMoment.z.re;
         }
-        else {
-            foreach (grpIdx, group; runTimeLoads) {
-                // Place local values in groupedLoads on each process
-                groupedLoads[grpIdx*6+0] = group.resultantForce.x.re;
-                groupedLoads[grpIdx*6+1] = group.resultantForce.y.re;
-                groupedLoads[grpIdx*6+2] = group.resultantForce.z.re;
-                groupedLoads[grpIdx*6+3] = group.resultantMoment.x.re;
-                groupedLoads[grpIdx*6+4] = group.resultantMoment.y.re;
-                groupedLoads[grpIdx*6+5] = group.resultantMoment.z.re;
-            }
-            // Make sure each process has updated its loads calculation complete
-            // before going on.
-            MPI_Barrier(MPI_COMM_WORLD);
-            MPI_Allreduce(MPI_IN_PLACE, groupedLoads.ptr, to!int(groupedLoads.length), MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
-            foreach (grpIdx, ref group; runTimeLoads) {
-                group.resultantForce.x = groupedLoads[grpIdx*6+0];
-                group.resultantForce.y = groupedLoads[grpIdx*6+1];
-                group.resultantForce.z = groupedLoads[grpIdx*6+2];
-                group.resultantMoment.x = groupedLoads[grpIdx*6+3];
-                group.resultantMoment.y = groupedLoads[grpIdx*6+4];
-                group.resultantMoment.z = groupedLoads[grpIdx*6+5];
-            }
-        } // END version(!nk_accelerator)
+        // Make sure each process has updated its loads calculation complete
+        // before going on.
+        MPI_Barrier(MPI_COMM_WORLD);
+        MPI_Allreduce(MPI_IN_PLACE, groupedLoads.ptr, to!int(groupedLoads.length), MPI_DOUBLE, MPI_SUM, MPI_COMM_WORLD);
+        foreach (grpIdx, ref group; runTimeLoads) {
+            group.resultantForce.x = groupedLoads[grpIdx*6+0];
+            group.resultantForce.y = groupedLoads[grpIdx*6+1];
+            group.resultantForce.z = groupedLoads[grpIdx*6+2];
+            group.resultantMoment.x = groupedLoads[grpIdx*6+3];
+            group.resultantMoment.y = groupedLoads[grpIdx*6+4];
+            group.resultantMoment.z = groupedLoads[grpIdx*6+5];
+        }
     } // end version(mpi_parallel)
 }

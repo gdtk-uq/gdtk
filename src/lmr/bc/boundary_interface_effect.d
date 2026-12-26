@@ -1888,7 +1888,7 @@ class BIE_ThermionicRadiativeEquilibrium : BoundaryInterfaceEffect {
     } // end apply_structured_grid()
 
 protected:
-    // Function inputs from Eilmer4 .lua simulation input
+    // Function inputs from Eilmer .lua simulation input
     double emissivity;  // Input emissivity, 0<e<=1.0. Assumed black body radiation out from wall
     double Ar;          // Richardson constant, material-dependent
     double phi;         // Work function, material dependent. Input units in eV,

@@ -1,5 +1,5 @@
 // grid_motion_shock_fitting.d
-// Module for implementing shock-fitting with a moving grid in Eilmer4.
+// Module for implementing shock-fitting with a moving grid in Eilmer.
 //
 // 2015-Nov Kyle D. original implmentation (moving grid, shock fitting).
 // 2019 Lachlan Whyborn multiple blocks and MPI

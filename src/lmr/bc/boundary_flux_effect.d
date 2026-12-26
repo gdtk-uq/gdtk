@@ -776,7 +776,7 @@ class BFE_ThermionicElectronFlux : BoundaryFluxEffect {
     }
 
 protected:
-    // Function inputs from Eilmer4 .lua simulation input
+    // Function inputs from Eilmer .lua simulation input
     double Ar;          // Richardson constant, material-dependent
     double phi;         // Work function, material dependent. Input units in eV,
                         // this gets converted to Joules by multiplying by Elementary charge, Qe

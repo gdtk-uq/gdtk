@@ -1424,12 +1424,6 @@ final class GlobalConfig {
     version (gpu_chem) {
         static GPUChem gpuChem;
     }
-    version (nk_accelerator) {
-        static SteadyStateSolverOptions sssOptions;
-    }
-    version (shape_sensitivity) {
-        static ShapeSensitivityCalculatorOptions sscOptions;
-    }
     static void finalize()
     {
         lua_close(master_lua_State);
@@ -1617,12 +1611,6 @@ public:
     //
     version(FSI) { FEMModelForFSI FEMModel; }
     //
-    version (nk_accelerator) {
-        SteadyStateSolverOptions sssOptions;
-    }
-    version (shape_sensitivity) {
-        ShapeSensitivityCalculatorOptions sscOptions;
-    }
     string[] flow_variable_list;
     // Some workspace for the osher flux calculator.
     GasState* osher_flux_calc_stateLstar;
@@ -1805,8 +1793,6 @@ public:
         //
         version(FSI) { FEMModel = cfg.FEMModel; }
         //
-        version (nk_accelerator) { sssOptions = cfg.sssOptions; }
-        version (shape_sensitivity) { sscOptions = cfg.sscOptions; }
         foreach (varName; cfg.flow_variable_list) { flow_variable_list ~= varName; }
     } // end constructor
 
@@ -1840,7 +1826,6 @@ public:
         stringent_cfl = cfg.stringent_cfl;
         viscous_signal_factor = cfg.viscous_signal_factor;
         turbulent_signal_factor = cfg.turbulent_signal_factor;
-        version(nk_accelerator) { sssOptions = cfg.sssOptions; }
     }
 } // end class LocalConfig
 
@@ -2366,7 +2351,6 @@ void set_config_for_core(JSONValue jsonData)
         writeln("  do_flow_average: ", cfg.do_flow_average);
     }
     //
-    configCheckPoint4();
     //
     int nhcell = getJSONint(jsonData, "nhcell", 0);
     foreach (i; 0 .. nhcell) {
@@ -2618,12 +2602,6 @@ void configCheckPoint2()
 {
     alias cfg = GlobalConfig;
     // More checking of constraints on the config parameters.
-    version(nk_accelerator) {
-        // if (cfg.grid_motion != GridMotion.none) {
-        //     throw new Error("Grid motion is not compatible e4-nk-dist.");
-        // }
-        // this is OK now
-    }
     if (cfg.grid_motion != GridMotion.none) {
         if (cfg.gasdynamic_update_scheme == GasdynamicUpdate.moving_grid_1_stage ||
             cfg.gasdynamic_update_scheme == GasdynamicUpdate.moving_grid_2_stage ||
@@ -2708,7 +2686,7 @@ void configCheckPoint3()
     }
     if (cfg.turb_model is null) {
         // PJ 2020-10-08 Have relaxed the Exception that was thrown here to just a warning.
-        // This allows an essentially empty input script to be processed by e4shared --prep.
+        // This allows an essentially empty input script to be processed by lmr prep-sim.
         writeln("Warning: GlobalConfig does not have a turbulence model.");
     }
     //
@@ -2727,15 +2705,6 @@ void configCheckPoint3()
     return;
 } // end configCheckPoint3()
 
-void configCheckPoint4()
-{
-    alias cfg = GlobalConfig;
-    // The shape sensitivity calculator shouldn't apply diffuse_bcs_on_init_flag.
-    version(shape_sensitivity) {
-        cfg.n_grid_time_levels = 3;
-    }
-}
-
 void checkGlobalConfig()
 // Bundle all of the checks together so that they may be conveniently applied
 // at the end of processing the user's Lua input script.
@@ -2743,7 +2712,6 @@ void checkGlobalConfig()
     configCheckPoint1();
     configCheckPoint2();
     configCheckPoint3();
-    configCheckPoint4();
     return;
 }
 

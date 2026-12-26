@@ -662,8 +662,6 @@ BoundaryCondition = {
    is_configured = false,
    ghost_cell_data_available = true,
    convective_flux_computed_in_bc = false,
-   is_design_surface = false,
-   num_cntrl_pts = 0,
    field_bc = FieldBoundary:new{},
    preReconAction = {},
    postConvFluxAction = {},
@@ -696,10 +694,6 @@ function BoundaryCondition:tojson()
 			      tostring(self.ghost_cell_data_available))
    str = str .. string.format('        "convective_flux_computed_in_bc": %s, \n',
 			      tostring(self.convective_flux_computed_in_bc))
-   str = str .. string.format('        "is_design_surface": %s, \n',
-                              tostring(self.is_design_surface))
-   str = str .. string.format('        "num_cntrl_pts": %s, \n',
-                              tostring(self.num_cntrl_pts))
    str = str .. string.format('        "field_bc": %s,\n', self.field_bc:tojson())
    str = str .. '        "pre_recon_action": [\n'
    for i,effect in ipairs(self.preReconAction) do
@@ -745,7 +739,7 @@ function WallBC_WithSlip0:new(o)
                " and not WallBC_WithSlip0.new{}", 2)
    end
    o = o or {}
-   flag = checkAllowedNames(o, {"label", "group", "is_design_surface", "num_cntrl_pts", "field_bc"})
+   flag = checkAllowedNames(o, {"label", "group", "field_bc"})
    if not flag then
       error("Invalid name for item supplied to WallBC_WithSlip0 constructor.", 2)
    end
@@ -771,7 +765,7 @@ function WallBC_WithSlip1:new(o)
                " and not WallBC_WithSlip1.new{}", 2)
    end
    o = o or {}
-   flag = checkAllowedNames(o, {"label", "group", "is_design_surface", "num_cntrl_pts", "field_bc"})
+   flag = checkAllowedNames(o, {"label", "group", "field_bc"})
    if not flag then
       error("Invalid name for item supplied to WallBC_WithSlip1 constructor.", 2)
    end
@@ -797,7 +791,7 @@ function WallBC_WithSlip2:new(o)
                " and not WallBC_WithSlip2.new{}", 2)
    end
    o = o or {}
-   flag = checkAllowedNames(o, {"label", "group", "is_design_surface", "num_cntrl_pts", "field_bc"})
+   flag = checkAllowedNames(o, {"label", "group", "field_bc"})
    if not flag then
       error("Invalid name for item supplied to WallBC_WithSlip2 constructor.", 2)
    end
@@ -829,7 +823,7 @@ function WallBC_NoSlip_FixedT0:new(o)
    o = o or {}
    flag = checkAllowedNames(o, {"Twall", "wall_function", "field_bc",
                                 "catalytic_type", "wall_massf_composition",
-                                "label", "group", "is_design_surface", "num_cntrl_pts",
+                                "label", "group",
                                 "user_post_diff_flux"})
    if not flag then
       error("Invalid name for item supplied to WallBC_NoSlip_FixedT0 constructor.", 2)
@@ -882,7 +876,7 @@ function WallBC_NoSlip_FixedT1:new(o)
    o = o or {}
    flag = checkAllowedNames(o, {"Twall", "wall_function","field_bc",
                                 "catalytic_type", "wall_massf_composition",
-                                "label", "group", "is_design_surface", "num_cntrl_pts"})
+                                "label", "group"})
    if not flag then
       error("Invalid name for item supplied to WallBC_NoSlip_FixedT1 constructor.", 2)
    end
@@ -929,7 +923,7 @@ function WallBC_NoSlip_UserDefinedT:new(o)
    o = o or {}
    flag = checkAllowedNames(o, {"Twall", "wall_function","field_bc",
                                 "catalytic_type", "wall_massf_composition",
-                                "label", "group", "is_design_surface", "num_cntrl_pts",
+                                "label", "group",
                                 "thermionic_emission"})
    if not flag then
       error("Invalid name for item supplied to WallBC_NoSlip_UserDefinedT constructor.", 2)
@@ -980,7 +974,7 @@ function WallBC_NoSlip_RadiativeEquilibrium:new(o)
    o = o or {}
    flag = checkAllowedNames(o, {"emissivity", "Ar", "phi", "ThermionicEmissionActive",
                                 "catalytic_type", "wall_massf_composition", "field_bc",
-                                "label", "group", "is_design_surface", "num_cntrl_pts"})
+                                "label", "group"})
    if not flag then
       error("Invalid name for item supplied to WallBC_NoSlip_RadiativeEquilibrium constructor.", 2)
    end
@@ -1011,7 +1005,7 @@ function WallBC_NoSlip_Adiabatic0:new(o)
    o = o or {}
    flag = checkAllowedNames(o, {"wall_function","field_bc",
                                 "catalytic_type", "wall_massf_composition",
-                                "label", "group", "is_design_surface", "num_cntrl_pts"})
+                                "label", "group"})
    if not flag then
       error("Invalid name for item supplied to WallBC_NoSlip_Adiabatic0 constructor.", 2)
    end
@@ -1058,7 +1052,7 @@ function WallBC_NoSlip_Adiabatic1:new(o)
    o = o or {}
    flag = checkAllowedNames(o, {"wall_function","field_bc",
                                 "catalytic_type", "wall_massf_composition",
-                                "label", "group", "is_design_surface", "num_cntrl_pts"})
+                                "label", "group"})
    if not flag then
       error("Invalid name for item supplied to WallBC_NoSlip_Adiabatic1 constructor.", 2)
    end
@@ -1105,8 +1099,7 @@ function WallBC_TranslatingSurface_FixedT:new(o)
                " and not WallBC_TranslatingSurface_FixedT.new{}", 2)
    end
    o = o or {}
-   flag = checkAllowedNames(o, {"v_trans", "Twall", "label", "group", "is_design_surface",
-                                "num_cntrl_pts","field_bc"})
+   flag = checkAllowedNames(o, {"v_trans", "Twall", "label", "group", "field_bc"})
    if not flag then
       error("Invalid name for item supplied to WallBC_TranslatingSurface_FixedT constructor.", 2)
    end
@@ -1142,7 +1135,7 @@ function WallBC_TranslatingSurface_Adiabatic:new(o)
                " and not WallBC_TranslatingSurface_Adiabatic.new{}", 2)
    end
    o = o or {}
-   flag = checkAllowedNames(o, {"v_trans", "label", "group", "is_design_surface", "num_cntrl_pts","field_bc"})
+   flag = checkAllowedNames(o, {"v_trans", "label", "group", "field_bc"})
    if not flag then
       error("Invalid name for item supplied to WallBC_TranslatingSurface_Adiabatic constructor.", 2)
    end
@@ -1176,8 +1169,7 @@ function WallBC_RotatingSurface_FixedT:new(o)
                " and not WallBC_RotatingSurface_FixedT.new{}", 2)
    end
    o = o or {}
-   flag = checkAllowedNames(o, {"r_omega", "centre", "Twall", "label", "group",
-                                "is_design_surface", "num_cntrl_pts","field_bc"})
+   flag = checkAllowedNames(o, {"r_omega", "centre", "Twall", "label", "group", "field_bc"})
    if not flag then
       error("Invalid name for item supplied to WallBC_RotatingSurface_FixedT constructor.", 2)
    end
@@ -1222,8 +1214,7 @@ function WallBC_RotatingSurface_Adiabatic:new(o)
                " and not WallBC_RotatingSurface_Adiabatic.new{}", 2)
    end
    o = o or {}
-   flag = checkAllowedNames(o, {"r_omega", "centre", "label", "group",
-                                "is_design_surface", "num_cntrl_pts","field_bc"})
+   flag = checkAllowedNames(o, {"r_omega", "centre", "label", "group", "field_bc"})
    if not flag then
       error("Invalid name for item supplied to WallBC_RotatingSurface_Adiabatic constructor.", 2)
    end
@@ -1739,8 +1730,7 @@ function UserDefinedGhostCellBC:new(o)
                " and not UserDefinedGhostCellBC.new{}", 2)
    end
    o = o or {}
-   flag = checkAllowedNames(o, {"fileName", "filename", "label", "group",
-                                "is_design_surface", "num_cntrl_pts","field_bc"})
+   flag = checkAllowedNames(o, {"fileName", "filename", "label", "group", "field_bc"})
    if not flag then
       error("Invalid name for item supplied to UserDefinedGhostCellBC constructor.", 2)
    end
@@ -1767,7 +1757,7 @@ function UserDefinedFluxBC:new(o)
    end
    o = o or {}
    flag = checkAllowedNames(o, {"fileName", "filename", "funcName", "funcname",
-                                "label", "group", "is_design_surface", "num_cntrl_pts","field_bc"})
+                                "label", "group", "field_bc"})
    if not flag then
       error("Invalid name for item supplied to UserDefinedFluxBC constructor.", 2)
    end
@@ -1792,7 +1782,7 @@ function WallBC_AdjacentToSolid:new(o)
    end
    o = o or {}
    flag = checkAllowedNames(o, {"otherBlock", "otherFace", "orientation",
-                                "label", "group", "is_design_surface", "num_cntrl_pts","field_bc"})
+                                "label", "group", "field_bc"})
    if not flag then
       error("Invalid name for item supplied to WallBC_AdjacentToSolid constructor.", 2)
    end
@@ -1830,7 +1820,7 @@ function WallBC_AdjacentToSolid2:new(o)
    end
    o = o or {}
    flag = checkAllowedNames(o, {"otherBlock", "otherFace", "orientation", "catalytic_type", "wall_massf_composition",
-                                "label", "group", "is_design_surface", "num_cntrl_pts","field_bc"})
+                                "label", "group", "field_bc"})
    if not flag then
       error("Invalid name for item supplied to WallBC_AdjacentToSolid2 constructor.", 2)
    end
