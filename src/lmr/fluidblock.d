@@ -193,8 +193,10 @@ public:
             }
         }
         version(newton_krylov) {
-            fs_save = new FlowState(dedicatedConfig[id].gmodel, dedicatedConfig[id].turb_model.nturb);
-            ghost_fs_save = new FlowState(dedicatedConfig[id].gmodel, dedicatedConfig[id].turb_model.nturb);
+            if (dedicatedConfig[id].allocate_nk_memory) {
+                fs_save = new FlowState(dedicatedConfig[id].gmodel, dedicatedConfig[id].turb_model.nturb);
+                ghost_fs_save = new FlowState(dedicatedConfig[id].gmodel, dedicatedConfig[id].turb_model.nturb);
+            }
         }
     }
 
@@ -288,11 +290,13 @@ public:
         foreach (n; 0 .. ncells+nghost) celldata.workspaces ~= WLSQGradWorkspace();
 
         version(newton_krylov) {
-            celldata.cell_jacobians.length = (ncells+nghost)*neq*neq;
-            celldata.saved_gradients.reserve(ncells + nghost);
-            foreach (n; 0 .. ncells+nghost) celldata.saved_gradients ~= FlowGradients(myConfig);
-            celldata.saved_source_terms.length = (ncells + nghost)*neq;
-            celldata.doNotPerturb.length = (ncells+nghost);
+            if (myConfig.allocate_nk_memory) {
+                celldata.cell_jacobians.length = (ncells+nghost)*neq*neq;
+                celldata.saved_gradients.reserve(ncells + nghost);
+                foreach (n; 0 .. ncells+nghost) celldata.saved_gradients ~= FlowGradients(myConfig);
+                celldata.saved_source_terms.length = (ncells + nghost)*neq;
+                celldata.doNotPerturb.length = (ncells+nghost);
+            }
         }
     }
 

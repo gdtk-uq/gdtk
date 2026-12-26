@@ -239,7 +239,7 @@ public:
         }
 
         version(newton_krylov) {
-            fs_save = new FlowState(myConfig.gmodel, myConfig.turb_model.nturb);
+            if (myConfig.allocate_nk_memory) fs_save = new FlowState(myConfig.gmodel, myConfig.turb_model.nturb);
             if (fvcd.saved_gradients) this.grad_save = &(fvcd.saved_gradients[id]);
             if (fvcd.saved_lsqgradients) this.gradients_save = &(fvcd.saved_lsqgradients[id]);
             if (fvcd.saved_source_terms) this.Q_save = fvcd.saved_source_terms[id*ncq .. id*ncq + ncq];

@@ -93,9 +93,9 @@ public:
     string[] names;
 
     this(int dimensions, size_t nturb, bool MHD, size_t nspecies, size_t nmodes, ref GasModel gmodel, ref TurbulenceModel turb_model,
-         bool drop_mass_from_calculation) {
+         bool carry_total_mass) {
 
-        if (drop_mass_from_calculation) {
+        if (!carry_total_mass) {
             xMom = 0; names ~= "x-mom";
             yMom = 1; names ~= "y-mom";
             if (dimensions == 3 || MHD) {
