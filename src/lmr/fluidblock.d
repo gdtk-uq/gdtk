@@ -54,11 +54,6 @@ import lmr.shockdetectors;
 import lmr.user_defined_source_terms;
 import lmr.mass_diffusion;
 
-// version(diagnostics) {
-// import plt = matplotlibd.pyplot;
-// import std.format;
-// }
-
 // The flow solver handles structured- and unstructured-grid blocks via this base class.
 // Mostly, we view the block as an unstructured bag of cells because that requires least
 // knowledge in the calling code.
@@ -111,8 +106,7 @@ public:
     int s_RKL; // number of super-step
     double dt_parab; // allowable parabolic time-step
     // list of vertex id's that makeup the fluidblock boundary
-    // (used in the grid deformation methods in conjunction with
-    // the shape sensitivity calculator).
+    // (used in the grid deformation methods).
     size_t[] boundaryVtxIndexList;
     //
     // Workspace for transient-solver implicit update.

@@ -33,7 +33,7 @@ import lmr.lmrbuild;
 import lmr.lmrconfig;
 public import lmr.commands.runsim;
 
-// Eilmer4 imports
+// Eilmer imports
 import lmr.globalconfig : GlobalConfig;
 
 Command[string] commands;
@@ -314,8 +314,6 @@ void printVersion(bool shortVersion=true)
         writeln("Compiler-name: ", buildCfg.compilerName);
         writeln("Build-date: ", buildCfg.buildDate);
         writeln("Build-flavour: ", buildCfg.buildFlavour);
-        write("Profiling: ");
-        version(diagnostics) { writeln("included"); } else { writeln("omitted"); }
 
         if (shortVersion) return;
 

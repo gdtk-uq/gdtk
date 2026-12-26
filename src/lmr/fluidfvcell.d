@@ -155,7 +155,7 @@ public:
     double electric_potential;
     double[2] electric_field;
 
-    // Shape sensitivity calculator workspace
+    // Residual stencil, used when forming the flow Jacobian
     FluidFVCell[] cell_list;            // list of cells in the residual stencil
     FVInterface[] face_list;       // list of faces in the residual stencil
     version(newton_krylov) {

@@ -1,6 +1,6 @@
 -- prep-grids.lua
 -- A place to put helper functions and classes for grid-preparation activities.
--- This script is read by the Eilmer4 program at grid-preparation time,
+-- This script is read by the lmr program at grid-preparation time,
 -- before reading and processing the user's input script.
 --
 -- Authors: PJ, RJG, Kyle D., Nick G. and Daryl B.

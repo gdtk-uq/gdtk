@@ -1,5 +1,5 @@
 /** simcore.d
- * Eilmer4 compressible-flow simulation code, core coordination functions.
+ * Eilmer compressible-flow simulation code, core coordination functions.
  *
  * Author: Peter J. and Rowan G.
  * First code: 2015-02-05

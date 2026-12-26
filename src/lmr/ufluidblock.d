@@ -1,5 +1,5 @@
 // ufluidblock.d
-// Class for unstructured blocks of cells, for use within Eilmer4.
+// Class for unstructured blocks of cells, for use within Eilmer.
 // Peter J. 2014-11-07 first serious cut.
 
 module lmr.ufluidblock;
