@@ -792,8 +792,7 @@ public:
                 // Oops, it seems that the thermo update has failed to work
                 // using the internal energy and density that have been
                 // decoded from the current conserved quantities.
-                if (myConfig.solverMode != SolverMode.steady &&
-                    myConfig.solverMode != SolverMode.dual_time_stepping &&
+                if (!usesNewtonKrylov(myConfig.solverMode) &&
                     myConfig.ignore_low_T_thermo_update_failure && (rho > 0.0)) {
                     // This small-energy, hopefully-transient error may get
                     // washed out of the flow field, so let's try to keep going.
@@ -1136,8 +1135,7 @@ public:
     // but a very abnormal scneario.
     {
         // Don't put limits in the NK solver, it messes with the gradients
-        if (myConfig.solverMode == SolverMode.steady ||
-            myConfig.solverMode == SolverMode.dual_time_stepping) { return; }
+        if (usesNewtonKrylov(myConfig.solverMode)) { return; }
         fs.mu_t = fmin(fs.mu_t, factor * fs.gas.mu);
         fs.k_t = fmin(fs.k_t, factor * fs.gas.k); // ASSUMPTION re k
     }

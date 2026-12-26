@@ -376,7 +376,8 @@ function buildRuntimeConfigFiles()
    end
    write_block_list_file(lmrconfig.blockListFilename())
    write_mpimap_file(lmrconfig.mpimapFilename())
-   if (config.solver_mode == "steady" or config.solver_mode == "dual_time_stepping") then
+   local solverMode = string.gsub(config.solver_mode, "-", "_") -- accept either spelling, as the D code does
+   if (solverMode == "steady" or solverMode == "dual_time_stepping") then
       nkconfig.setIgnoreFlagInPhases(nkPhases)
       nkconfig.writeNKConfigToFile(NewtonKrylovGlobalConfig, nkPhases, lmrconfig.nkConfigFilename())
    end

@@ -16,7 +16,7 @@ In a typical input script, one might set 10-15 input variables.
 == Solver mode
 `config.solver_mode` ::
    _string_, default: `'transient'` +
-  The options are: `'transient'` or `'steady'`
+  The options are: `'transient'`, `'steady'` or `'dual_time_stepping'`
 
 == Geometry
 
