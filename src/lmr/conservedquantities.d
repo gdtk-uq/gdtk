@@ -70,7 +70,7 @@ version(complex_numbers) {
 struct ConservedQuantitiesIndices {
 public:
     bool threeD;
-    bool turb;
+    bool withTurbulenceQuantities;
     bool MHD;
     size_t n;
     size_t n_species;
@@ -111,12 +111,12 @@ public:
             }
             n_turb = nturb;
             if (nturb > 0) {
-                turb = true;
+                withTurbulenceQuantities = true;
                 rhoturb = n; // Start of turbulence elements.
                 n += nturb;
                 foreach (i; 0 .. nturb) names ~= turb_model.primitive_variable_name(to!int(i));
             } else {
-                turb = false;
+                withTurbulenceQuantities = false;
             }
             this.MHD = MHD;
             if (MHD) {
@@ -161,12 +161,12 @@ public:
             }
             n_turb = nturb;
             if (nturb > 0) {
-                turb = true;
+                withTurbulenceQuantities = true;
                 rhoturb = n; // Start of turbulence elements.
                 n += nturb;
                 foreach (i; 0 .. nturb) names ~= turb_model.primitive_variable_name(to!int(i));
             } else {
-                turb = false;
+                withTurbulenceQuantities = false;
             }
             this.MHD = MHD;
             if (MHD) {
@@ -202,7 +202,7 @@ public:
     this(ref const(ConservedQuantitiesIndices) other)
     {
         threeD = other.threeD;
-        turb = other.turb;
+        withTurbulenceQuantities = other.withTurbulenceQuantities;
         MHD = other.MHD;
         n = other.n;
         n_turb = other.n_turb;
@@ -231,7 +231,7 @@ public:
     {
         char[] repr;
         repr ~= "ConservedQuantitiesIndices(";
-        repr ~= format("threeD=%s, turb=%s, MHD=%s", threeD, turb, MHD);
+        repr ~= format("threeD=%s, withTurbulenceQuantities=%s, MHD=%s", threeD, withTurbulenceQuantities, MHD);
         repr ~= format(", n=%d, n_turb=%d, n_species=%d, n_modes=%d", n, n_turb, n_species, n_modes);
         repr ~= format(", mass=%d, xMom=%d, yMom=%d, zMom=%d, totEnergy=%d", mass, xMom, yMom, zMom, totEnergy);
         repr ~= format(", rhoturb=%d, xB=%d, yB=%d, zB=%d, psi=%d, divB=%d", rhoturb, xB, yB, zB, psi, divB);
