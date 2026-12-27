@@ -559,7 +559,7 @@ public:
         number ke = 0.5*(fs.vel.x*fs.vel.x + fs.vel.y*fs.vel.y+fs.vel.z*fs.vel.z);
         myU[cqi.totEnergy] = fs.gas.rho*(u + ke);
         version(turbulence) {
-            if (cqi.turb) {
+            if (cqi.withTurbulenceQuantities) {
                 foreach(i; 0 .. myConfig.turb_model.nturb){
                     myU[cqi.rhoturb+i] = fs.gas.rho * fs.turb[i];
                 }
@@ -696,7 +696,7 @@ public:
         // Internal energy is what remains.
         number u = rE * dinv;
         version(turbulence) {
-            if (cqi.turb) {
+            if (cqi.withTurbulenceQuantities) {
                 if (allow_k_omega_update) {
                     foreach(i; 0 .. myConfig.turb_model.nturb) {
                         if (isNaN(myU[cqi.rhoturb+i]))

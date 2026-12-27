@@ -738,7 +738,7 @@ public:
             return fcell.dUdt[0][cfg.cqi.modes+muModes[var]].re;
         }
         if (var in mTurbQuants) {
-            return fcell.dUdt[0][cfg.cqi.turb+mTurbQuants[var]].re;
+            return fcell.dUdt[0][cfg.cqi.rhoturb+mTurbQuants[var]].re;
         }
 
         // For everything else, find appropriate case
@@ -771,8 +771,8 @@ public:
             return fcell.dUdt[0][cfg.cqi.modes+muModes[var]].re;
         }
         if (var in mTurbQuants) {
-            fcell.dUdt[0][cfg.cqi.turb+mTurbQuants[var]].re = value;
-            return fcell.dUdt[0][cfg.cqi.turb+mTurbQuants[var]].re;
+            fcell.dUdt[0][cfg.cqi.rhoturb+mTurbQuants[var]].re = value;
+            return fcell.dUdt[0][cfg.cqi.rhoturb+mTurbQuants[var]].re;
         }
 
         // For everything else, find appropriate case

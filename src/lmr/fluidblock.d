@@ -1029,8 +1029,11 @@ public:
                 }
 	    }
             version(multi_species_gas) {
-                foreach(isp; 0 .. myConfig.gmodel.n_species){
-                    L2_residual += fabs(cell.dUdt[0][cqi.species+isp])^^2;
+                // A single species has no equation of its own; it is the mass equation, counted above.
+                if (cqi.n_species > 1) {
+                    foreach(isp; 0 .. cqi.n_species){
+                        L2_residual += fabs(cell.dUdt[0][cqi.species+isp])^^2;
+                    }
                 }
 	    }
             version(multi_T_gas) {
