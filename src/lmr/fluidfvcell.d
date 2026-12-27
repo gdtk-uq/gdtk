@@ -158,15 +158,13 @@ public:
     // Residual stencil, used when forming the flow Jacobian
     FluidFVCell[] cell_list;            // list of cells in the residual stencil
     FVInterface[] face_list;       // list of faces in the residual stencil
-    version(newton_krylov) {
-        FlowState* fs_save;
-        double[][] dRdU;
-        ConservedQuantities Q_save;
-        FlowGradients* grad_save;
-        LSQInterpGradients* gradients_save;
-        Matrix!double invBlockDiag;
-        bool doNotPerturb = false;
-    }
+    FlowState* fs_save;
+    double[][] dRdU;
+    ConservedQuantities Q_save;
+    FlowGradients* grad_save;
+    LSQInterpGradients* gradients_save;
+    Matrix!double invBlockDiag;
+    bool doNotPerturb = false;
 
     // 2021-03-12: Note that we have moved the IO functions for the cell into fluidblockio.d
     // in preparation for the new block-level IO code.  We thus need to be able to access the
@@ -238,20 +236,18 @@ public:
             Q.clear();
         }
 
-        version(newton_krylov) {
-            if (myConfig.allocate_nk_memory) fs_save = new FlowState(myConfig.gmodel, myConfig.turb_model.nturb);
-            if (fvcd.saved_gradients) this.grad_save = &(fvcd.saved_gradients[id]);
-            if (fvcd.saved_lsqgradients) this.gradients_save = &(fvcd.saved_lsqgradients[id]);
-            if (fvcd.saved_source_terms) this.Q_save = fvcd.saved_source_terms[id*ncq .. id*ncq + ncq];
+        if (myConfig.allocate_nk_memory) fs_save = new FlowState(myConfig.gmodel, myConfig.turb_model.nturb);
+        if (fvcd.saved_gradients) this.grad_save = &(fvcd.saved_gradients[id]);
+        if (fvcd.saved_lsqgradients) this.gradients_save = &(fvcd.saved_lsqgradients[id]);
+        if (fvcd.saved_source_terms) this.Q_save = fvcd.saved_source_terms[id*ncq .. id*ncq + ncq];
 
-            if (fvcd.cell_jacobians){
-                dRdU.length = ncq; // number of conserved variables
-                foreach (i; 0 .. dRdU.length) {
-                    size_t idx = id*ncq*ncq + i*ncq;
-                    dRdU[i] = fvcd.cell_jacobians[idx .. idx+ncq];
-                }
-                invBlockDiag = new Matrix!double(ncq,ncq);
+        if (fvcd.cell_jacobians){
+            dRdU.length = ncq; // number of conserved variables
+            foreach (i; 0 .. dRdU.length) {
+                size_t idx = id*ncq*ncq + i*ncq;
+                dRdU[i] = fvcd.cell_jacobians[idx .. idx+ncq];
             }
+            invBlockDiag = new Matrix!double(ncq,ncq);
         }
 
         version(debug_chem) {

@@ -63,7 +63,6 @@ DEBUG_CHEM ?= 0
 MULTI_SPECIES_GAS ?= 1
 MULTI_T_GAS ?= 1
 MHD ?= 1
-NK ?= 1
 TURBULENCE ?= 1
 SCALAR_SHOCK_FUNCTION ?= 0
 WITH_CHECK_JAC ?=0
@@ -293,10 +292,6 @@ endif
 
 ifeq ($(MHD),1)
     DFLAGS += $(DVERSION)MHD
-endif
-
-ifeq ($(NK),1)
-    DFLAGS += $(DVERSION)newton_krylov
 endif
 
 ifeq ($(TURBULENCE),1)

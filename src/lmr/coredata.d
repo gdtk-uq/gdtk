@@ -44,13 +44,11 @@ struct FluidCellData{
     WLSQGradWorkspace[] workspaces;
     LSQInterpWorkspace[] lsqws;
     LSQInterpGradients[] lsqgradients;
-    version(newton_krylov) {
-        double[] cell_jacobians;
-        FlowGradients[] saved_gradients;
-        LSQInterpGradients[] saved_lsqgradients;
-        ConservedQuantities saved_source_terms;
-        bool[] doNotPerturb;
-    }
+    double[] cell_jacobians;
+    FlowGradients[] saved_gradients;
+    LSQInterpGradients[] saved_lsqgradients;
+    ConservedQuantities saved_source_terms;
+    bool[] doNotPerturb;
 
     void allocate_minimal(size_t ncells, size_t nghost, LocalConfig myConfig){
     /*
