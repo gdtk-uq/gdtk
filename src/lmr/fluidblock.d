@@ -118,8 +118,6 @@ public:
     // source terms for finite-rate chemistry
     number[] thermochem_source;
     //
-    version(newton_krylov)
-    {
     double dtMin;
     double omegaLocal;
     bool failedDecode = false;
@@ -150,7 +148,6 @@ public:
     double[] inner_x0;
     double[] inner_g1;
     double[] inner_R;
-    }
 
     this(int id, string label)
     {
@@ -192,11 +189,9 @@ public:
                 thermochem_source.length += cqi.n_modes;
             }
         }
-        version(newton_krylov) {
-            if (dedicatedConfig[id].allocate_nk_memory) {
-                fs_save = new FlowState(dedicatedConfig[id].gmodel, dedicatedConfig[id].turb_model.nturb);
-                ghost_fs_save = new FlowState(dedicatedConfig[id].gmodel, dedicatedConfig[id].turb_model.nturb);
-            }
+        if (dedicatedConfig[id].allocate_nk_memory) {
+            fs_save = new FlowState(dedicatedConfig[id].gmodel, dedicatedConfig[id].turb_model.nturb);
+            ghost_fs_save = new FlowState(dedicatedConfig[id].gmodel, dedicatedConfig[id].turb_model.nturb);
         }
     }
 
@@ -289,14 +284,12 @@ public:
         foreach (n; 0 .. ncells+nghost) celldata.gradients ~= FlowGradients(myConfig);
         foreach (n; 0 .. ncells+nghost) celldata.workspaces ~= WLSQGradWorkspace();
 
-        version(newton_krylov) {
-            if (myConfig.allocate_nk_memory) {
-                celldata.cell_jacobians.length = (ncells+nghost)*neq*neq;
-                celldata.saved_gradients.reserve(ncells + nghost);
-                foreach (n; 0 .. ncells+nghost) celldata.saved_gradients ~= FlowGradients(myConfig);
-                celldata.saved_source_terms.length = (ncells + nghost)*neq;
-                celldata.doNotPerturb.length = (ncells+nghost);
-            }
+        if (myConfig.allocate_nk_memory) {
+            celldata.cell_jacobians.length = (ncells+nghost)*neq*neq;
+            celldata.saved_gradients.reserve(ncells + nghost);
+            foreach (n; 0 .. ncells+nghost) celldata.saved_gradients ~= FlowGradients(myConfig);
+            celldata.saved_source_terms.length = (ncells + nghost)*neq;
+            celldata.doNotPerturb.length = (ncells+nghost);
         }
     }
 
@@ -1293,8 +1286,6 @@ public:
         }
     }
 
-    version(newton_krylov) {
-
     void initialize_jacobian(int spatial_order_of_jacobian, double sigma, int iluFill = -1, bool include_limiter_dependencies = false)
     {
         /*
@@ -1960,8 +1951,6 @@ public:
         inner_x0.length = n;
         inner_g1.length = m_inner+1;
     }
-
-    } // end version(newton_krylov)
 
     void evalRU(double t, int gtl, int ftl, FluidFVCell c, bool do_reconstruction, double reaction_fraction)
     {
