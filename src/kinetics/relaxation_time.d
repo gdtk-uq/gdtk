@@ -350,7 +350,8 @@ public:
         _mu_pq = getDouble(L, -1, "mu_pq") / Avogadro_number;
         _mu_pp = getDouble(L, -1, "mu_pp") / Avogadro_number;
         _mu_qq = getDouble(L, -1, "mu_qq") / Avogadro_number;
-        _delta_E = Boltzmann_constant * (_theta_v_p - _theta_v_q);
+        // Eq. (12) of Thivet et al. (1991) for p: 0 -> 1, q: 1 -> 0. The printed Eq. (23) has the opposite sign.
+        _delta_E = Boltzmann_constant * (_theta_v_q - _theta_v_p);
         _sigma = getDouble(L, -1, "sigma") * 1e-10; // angstrom -> m
         _epsilon = getDouble(L, -1, "epsilon") * Boltzmann_constant;
         _p = p;
@@ -375,7 +376,8 @@ public:
         _epsilon = epsilon;
         _theta_v_p = theta_p;
         _theta_v_q = theta_q;
-        _delta_E = Boltzmann_constant * (_theta_v_p - _theta_v_q);
+        // Eq. (12) of Thivet et al. (1991) for p: 0 -> 1, q: 1 -> 0. The printed Eq. (23) has the opposite sign.
+        _delta_E = Boltzmann_constant * (_theta_v_q - _theta_v_p);
         _f_m_p = f_m_p;
         _f_m_q = f_m_q;
         _r_eq_p = r_eq_p;
@@ -601,3 +603,30 @@ RelaxationTime createRelaxationTime(lua_State *L, int p, int q, GasModel gmodel)
     }
 }
 
+
+unittest {
+    // The V-V exchange of p and q must satisfy detailed balance, only then are
+    // quanta exchanged one for one: tau_pq * exp(-theta_q/T) = tau_qp * exp(-theta_p/T).
+    // N2 and O2, data from the species database and sigma = 4.2 for N2 as in mechanism.lua.
+    double theta_N2 = 3393.44, theta_O2 = 2273.53;
+    double M_N2 = 28.0134e-3, M_O2 = 31.9988e-3;
+    double mu = M_N2*M_O2/(M_N2 + M_O2)/Avogadro_number;
+    double mu_N2 = 0.5*M_N2/Avogadro_number;
+    double mu_O2 = 0.5*M_O2/Avogadro_number;
+    double sigma = 0.5*(4.2e-10 + 3.458e-10);
+    double epsilon = sqrt(97.530*107.400)*Boltzmann_constant;
+    double r_N2 = 1.10e-10, r_O2 = 1.21e-10;
+    auto tau_pq = new SSH_VV(0, 1, mu, mu_N2, mu_O2, sigma, epsilon,
+                             theta_N2, theta_O2, 1.0, 1.0, r_N2, r_O2);
+    auto tau_qp = new SSH_VV(1, 0, mu, mu_O2, mu_N2, sigma, epsilon,
+                             theta_O2, theta_N2, 1.0, 1.0, r_O2, r_N2);
+    auto gs = GasState(2, 2);
+    number[] molef = [to!number(0.5), to!number(0.5)];
+    number[] numden = [to!number(1.0e24), to!number(1.0e24)];
+    foreach (T; [1000.0, 2000.0, 4000.0]) {
+        gs.T = T;
+        number forward = tau_pq.eval(gs, molef, numden) * exp(-theta_O2/T);
+        number backward = tau_qp.eval(gs, molef, numden) * exp(-theta_N2/T);
+        assert(isClose(forward.re, backward.re, 1.0e-10), "SSH_VV does not satisfy detailed balance.");
+    }
+}
